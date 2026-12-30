@@ -6,5 +6,13 @@
   "block.swai_backrooms.damp_carpet": "Влажный ковролин",
   "block.swai_backrooms.ceiling_tile": "Плита подвесного потолка",
   "block.swai_backrooms.fluorescent_light": "Люминесцентный светильник",
-  "block.swai_backrooms.vent": "Вентиляционная решётка"
+  "block.swai_backrooms.vent": "Вентиляционная решётка",
+  "commands.swai_backrooms.overworld_only": "Войти на уровень 0 можно только из обычного мира.",
+  "commands.swai_backrooms.level_zero_only": "Вернуться этой командой можно только с уровня 0.",
+  "commands.swai_backrooms.missing_dimension": "Измерение недоступно. Проверьте загрузку набора данных мода.",
+  "commands.swai_backrooms.no_space": "Безопасное место для перехода не найдено. Вы остались на месте.",
+  "commands.swai_backrooms.cancelled": "Переход в другое измерение отменён.",
+  "commands.swai_backrooms.entered": "Уровень 0. Чтобы вернуться, введите /swai return.",
+  "commands.swai_backrooms.spawn": "Место входа недоступно. Вы вернулись к точке появления обычного мира.",
+  "commands.swai_backrooms.returned": "Вы вернулись в обычный мир рядом с местом входа."
 }

@@ -22,6 +22,12 @@ public final class Lobby {
         return GENERATOR.region(seed, x, z);
     }
 
+    /** Отделка столбца по мировым координатам блоков. Не меняет планировку участка. */
+    public static long finish(long seed, int x, int z) {
+        long position = ((long) x << 32) | Integer.toUnsignedLong(z);
+        return RegionGenerator.mix(RegionGenerator.mix(position) ^ seed ^ 0x8b9c12de51cdf49bL);
+    }
+
     private static void build(char[][] cells, RegionGenerator.Edges edge,
                               SplittableRandom random, SplittableRandom detail) {
         for (int z = 1; z < END; z++) Arrays.fill(cells[z], 1, END, '.');

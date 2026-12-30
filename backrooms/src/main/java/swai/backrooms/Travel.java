@@ -1,0 +1,97 @@
+package swai.backrooms;
+
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import java.util.Optional;
+import java.util.Set;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+
+/** Отладочный путь для оператора. Не задаёт правила выхода и возрождения в выживании. */
+final class Travel {
+    private static final String RETURN_POS = Backrooms.ID + ":return_pos_v1";
+    private static final String MESSAGE = "commands." + Backrooms.ID + ".";
+    private static final BlockPos ENTRY = new BlockPos(24, LevelZeroGenerator.WALK_Y, 24);
+
+    static void register(RegisterCommandsEvent event) {
+        event.getDispatcher().register(Commands.literal("swai")
+                .requires(source -> source.hasPermission(2))
+                .then(Commands.literal("enter").executes(ctx -> travel(ctx.getSource(), true)))
+                .then(Commands.literal("return").executes(ctx -> travel(ctx.getSource(), false))));
+    }
+
+    private static int travel(CommandSourceStack source, boolean entering) throws CommandSyntaxException {
+        var player = source.getPlayerOrException();
+        if (player.level().dimension() != (entering ? Level.OVERWORLD : Backrooms.LEVEL_ZERO)) {
+            return fail(source, entering ? "overworld_only" : "level_zero_only");
+        }
+        var target = source.getServer().getLevel(entering ? Backrooms.LEVEL_ZERO : Level.OVERWORLD);
+        if (target == null) return fail(source, "missing_dimension");
+
+        var data = player.getPersistentData();
+        var origin = player.blockPosition();
+        // За пределами высоты мира упаковка BlockPos в long может изменить Y.
+        boolean saveOrigin = entering && player.serverLevel().isInWorldBounds(origin);
+        Optional<BlockPos> landing = Optional.empty();
+        if (entering) {
+            landing = BlockPos.findClosestMatch(ENTRY, 22, 0, pos -> openRoom(target, pos, player));
+        } else if (data.contains(RETURN_POS, Tag.TAG_LONG)) {
+            var saved = BlockPos.of(data.getLong(RETURN_POS));
+            landing = BlockPos.findClosestMatch(saved, 4, 3, pos -> safe(target, pos, player));
+        }
+        boolean fallback = !entering && landing.isEmpty();
+        if (fallback) {
+            landing = BlockPos.findClosestMatch(target.getSharedSpawnPos(), 10, 6, pos -> safe(target, pos, player));
+        }
+        if (landing.isEmpty()) return fail(source, "no_space");
+
+        var pos = landing.get().getBottomCenter();
+        player.teleportTo(target, pos.x, pos.y, pos.z, Set.of(), player.getYRot(), player.getXRot());
+        // NeoForge позволяет отменить смену измерения внутри teleportTo.
+        if (player.serverLevel() != target) return fail(source, "cancelled");
+        player.setDeltaMovement(Vec3.ZERO);
+        player.resetFallDistance();
+        if (saveOrigin) data.putLong(RETURN_POS, origin.asLong());
+        else data.remove(RETURN_POS);
+
+        String result = entering ? "entered" : fallback ? "spawn" : "returned";
+        source.sendSuccess(() -> Component.translatable(MESSAGE + result), false);
+        return 1;
+    }
+
+    private static boolean openRoom(ServerLevel level, BlockPos pos, ServerPlayer player) {
+        if (!safe(level, pos, player)) return false;
+        for (var direction : Direction.Plane.HORIZONTAL) {
+            if (!safe(level, pos.relative(direction), player)) return false;
+        }
+        return true;
+    }
+
+    private static boolean safe(ServerLevel level, BlockPos feet, ServerPlayer player) {
+        var floor = feet.below();
+        var bounds = player.getDimensions(Pose.STANDING).makeBoundingBox(feet.getBottomCenter());
+        if (!level.isInWorldBounds(floor) || bounds.maxY > level.getMaxBuildHeight()
+                || !level.getWorldBorder().isWithinBounds(bounds)) return false;
+
+        var ground = level.getBlockState(floor);
+        return ground.isFaceSturdy(level, floor, Direction.UP)
+                && ground.getFluidState().isEmpty() && !player.getType().isBlockDangerous(ground)
+                && level.isEmptyBlock(feet) && level.isEmptyBlock(feet.above())
+                && level.noCollision(bounds) && !level.containsAnyLiquid(bounds)
+                && level.getEntitiesOfClass(ServerPlayer.class, bounds).isEmpty();
+    }
+
+    private static int fail(CommandSourceStack source, String key) {
+        source.sendFailure(Component.translatable(MESSAGE + key));
+        return 0;
+    }
+}
