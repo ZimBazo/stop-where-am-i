@@ -3,7 +3,8 @@
   "id": "vent-detour",
   "title": "Сравнить прямой подход к люку и обход перегородки в двух тестовых мирах",
   "priority": 10,
-  "status": "READY",
+  "status": "DONE",
+  "evidence": "docs/features/generation/testing.md",
   "depends_on": ["office-views"],
   "sources": {"0": 1432341, "0.1": 1432958},
   "routes": [

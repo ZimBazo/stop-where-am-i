@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "swai.backrooms.detour",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["VentPlanMixin"],
+  "injectors": {"defaultRequire": 1}
+}

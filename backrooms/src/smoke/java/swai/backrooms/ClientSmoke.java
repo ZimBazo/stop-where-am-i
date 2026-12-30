@@ -17,6 +17,7 @@ import net.minecraft.client.gui.screens.BackupConfirmScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.tutorial.TutorialSteps;
+import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -38,6 +39,7 @@ import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -47,6 +49,7 @@ import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import org.slf4j.Logger;
 import swai.Lobby;
+import swai.OfficePlan;
 import swai.VentPlan;
 
 /** Только для -Psmoke. Создаёт отдельный мир с нуля или из архива автотеста. */
@@ -56,18 +59,21 @@ public final class ClientSmoke {
     private static final String NAME = "swai-smoke-" + UUID.randomUUID();
     private static final boolean ENABLED = Boolean.getBoolean("swai.smoke");
     private static final boolean VIEWS = Boolean.getBoolean("swai.views");
+    private static final boolean APPROACH = System.getProperty("swai.approach") != null;
+    private static final boolean DETOUR = "detour".equals(System.getProperty("swai.approach"));
     private static final int FORK_YAW = -36, FORK_PITCH = -3;
     private static final String FORK_ANGLES = " " + FORK_YAW + " " + FORK_PITCH;
-    private static final BlockPos HATCH = new BlockPos(26, 63, 40);
+    private static final BlockPos HATCH = DETOUR ? new BlockPos(14, 63, 24) : new BlockPos(26, 63, 40);
     private static final BlockPos START = HATCH.below(3);
     private enum Stage {
-        BOOT, WORLD, ORIENT, ENTER, VIEW, SHOT, WALK, LOOK, GRATE, OPEN, INSPECT, CLOSE, REOPEN_HATCH, SNEAK,
+        BOOT, WORLD, ORIENT, ENTER, VIEW, SHOT, WALK, GLIMPSE, TURN, LOOK, GRATE, OPEN, INSPECT, CLOSE, REOPEN_HATCH, SNEAK,
         DESCEND, DUCT, SAVE, REOPEN, RESUME, CRAWL, RED, RETRACE, RED_VIEW, LEAVE, RETURN, END
     }
     private static Stage stage = Stage.BOOT;
     private static int ticks;
     private static BlockPos origin;
     private static BlockPos arrival;
+    private static VentApproach approach;
     private record View(Vec3 eye, float yaw, float pitch, double fov, int width, int height) {}
     private static View firstView;
     private static double worldFov;
@@ -128,7 +134,7 @@ public final class ClientSmoke {
             mc.options.pauseOnLostFocus = false;
             mc.options.tutorialStep = TutorialSteps.NONE;
             mc.options.hideGui = true;
-            if (VIEWS) {
+            if (VIEWS || APPROACH) {
                 mc.options.setCameraType(CameraType.FIRST_PERSON);
                 mc.options.fov().set(70);
                 mc.options.bobView().set(false);
@@ -140,13 +146,14 @@ public final class ClientSmoke {
             mc.options.getSoundSourceOptionInstance(SoundSource.MUSIC).set(0.0);
             String backup = System.getProperty("swai.smokeBackup");
             if (backup != null) {
+                if (APPROACH) fail("Для сравнения подходов нужен новый мир");
                 restoreCopy(mc, backup);
                 next(Stage.REOPEN);
                 return;
             }
             next(Stage.WORLD);
             var mode = Boolean.getBoolean("swai.survival") ? GameType.SURVIVAL : GameType.CREATIVE;
-            LOG.info("SWAI SMOKE mode {}", mode);
+            LOG.info("SWAI SMOKE mode {} world {}", mode, NAME);
             var settings = new LevelSettings(NAME, mode, false, Difficulty.PEACEFUL,
                     true, new GameRules(), WorldDataConfiguration.DEFAULT);
             mc.createWorldOpenFlows().createFreshLevel(NAME, settings,
@@ -204,10 +211,19 @@ public final class ClientSmoke {
                 if (!feet.equals(new BlockPos(26, 64, 24))) fail("Сместился вход " + feet);
                 checkHum();
                 checkRespawnBlocks(mc);
-                if (!VIEWS) lookAlongHall(mc, feet);
+                if (APPROACH) approach = new VentApproach(mc, arrival, HATCH);
+                else if (!VIEWS) lookAlongHall(mc, feet);
                 next(Stage.VIEW);
             }
             case WALK -> {
+                if (APPROACH) {
+                    switch (approach.walk(mc)) {
+                        case 8 -> next(Stage.GLIMPSE);
+                        case 13 -> next(Stage.TURN);
+                        case 14 -> next(Stage.LOOK);
+                    }
+                    return;
+                }
                 player.setYRot(0);
                 player.setXRot(5);
                 mc.options.keyUp.setDown(player.getZ() < 38.1);
@@ -274,6 +290,8 @@ public final class ClientSmoke {
                 if (feet.getY() != 64 || !mc.level.getBlockState(feet.below()).is(LobbyBlocks.RED_CARPET.get())
                         || player.getPose() != Pose.STANDING) fail("Неверный выход " + feet);
                 LOG.info("SWAI SMOKE red rooms {}", feet);
+                if (APPROACH && !feet.equals(DETOUR ? HATCH.above().north() : HATCH.above()))
+                    fail("Изменилось место выхода " + feet);
                 checkHum();
                 if (VIEWS) {
                     next(Stage.RETRACE);
@@ -335,8 +353,11 @@ public final class ClientSmoke {
 
     private static void useHatch(Minecraft mc) {
         var player = mc.player;
+        // За время съёмки прицел может сместиться, а при приседании меняется высота глаз.
+        player.lookAt(EntityAnchorArgument.Anchor.EYES, HATCH.above().getBottomCenter());
         var hit = player.pick(4.5, 1, false);
-        if (!(hit instanceof BlockHitResult block) || !block.getBlockPos().equals(HATCH)
+        if (!(hit instanceof BlockHitResult block) || hit.getType() != HitResult.Type.BLOCK
+                || !block.getBlockPos().equals(HATCH)
                 || !mc.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, block).consumesAction())
             fail("Не удалось нажать на люк " + player.position() + " " + hit.getLocation());
     }
@@ -410,6 +431,7 @@ public final class ClientSmoke {
             for (int rx = -1; rx <= 1; rx++) {
                 char[][] cells = Lobby.region(1847L, rx, rz);
                 var vent = VentPlan.choose(1847L, rx, rz, cells);
+                var office = APPROACH ? OfficePlan.at(1847L, rx * Lobby.SIZE, rz * Lobby.SIZE, false) : null;
                 for (int z = 0; z < Lobby.SIZE; z++) {
                     for (int x = 0; x < Lobby.SIZE; x++) {
                         int bx = rx * Lobby.SIZE + x, bz = rz * Lobby.SIZE + z;
@@ -422,6 +444,7 @@ public final class ClientSmoke {
                                 : distance == 1 && !wall ? LobbyBlocks.SCORCHED_CARPET.get()
                                 : cell == 'w' ? LobbyBlocks.DAMP_CARPET.get() : LobbyBlocks.CARPET.get();
                         boolean high = level.isEmptyBlock(pos.set(bx, 67, bz));
+                        if (APPROACH && high != (!wall && office.raised(bx, bz))) fail("Высота потолка в " + pos);
                         ceiling.set((bz + 16) * 80 + bx + 16, high);
                         if (!level.getBlockState(pos.set(bx, 63, bz)).is(floor)
                                 || level.getBlockState(pos.setY(64)).is(base.get()) != wall
@@ -437,7 +460,7 @@ public final class ClientSmoke {
         }
         int raised = ceiling.cardinality();
         if (raised == 0 || lights != 154) fail("Нет высоких секций или изменилось число ламп");
-        if (VIEWS) {
+        if (VIEWS || APPROACH) {
             if (!red) firstCeiling = ceiling;
             else if (!ceiling.equals(firstCeiling)) fail("Не совпали высоты потолка на 0 и 0.1");
         }
@@ -448,7 +471,7 @@ public final class ClientSmoke {
     @SubscribeEvent
     public static void fov(ViewportEvent.ComputeFov event) {
         // Не подменять поле зрения мира отдельным значением для отрисовки рук.
-        if (ENABLED && VIEWS && event.usedConfiguredFov()) worldFov = event.getFOV();
+        if (ENABLED && (VIEWS || APPROACH) && event.usedConfiguredFov()) worldFov = event.getFOV();
     }
 
     private static void compareView(Minecraft mc) {
@@ -457,6 +480,17 @@ public final class ClientSmoke {
         var view = new View(camera.getPosition(), camera.getYRot(), camera.getXRot(), worldFov,
                 target.width, target.height);
         LOG.info("SWAI SMOKE camera {} {}", stage, view);
+        if (APPROACH) {
+            var feet = switch (stage) {
+                case GLIMPSE -> new BlockPos(20, 64, 26);
+                case TURN -> new BlockPos(17, 64, 24);
+                default -> arrival;
+            };
+            var eye = feet.getBottomCenter().add(0, mc.player.getEyeHeight(Pose.STANDING), 0);
+            if (view.eye().distanceTo(eye) > 0.001 || view.yaw() != (stage == Stage.VIEW ? 0 : 90)
+                    || view.pitch() != 12 || view.fov() != 70) fail("Сместился ракурс " + view);
+            return;
+        }
         if (!mc.player.blockPosition().equals(arrival) || view.yaw() != FORK_YAW || view.pitch() != FORK_PITCH
                 || view.fov() != 70) fail("Сместился ракурс " + view);
         if (stage == Stage.VIEW) firstView = view;
@@ -467,7 +501,7 @@ public final class ClientSmoke {
     public static void frame(RenderFrameEvent.Post event) {
         if (!ENABLED || ticks < 45) return;
         Stage after = switch (stage) {
-            case VIEW -> Stage.WALK;
+            case VIEW, GLIMPSE, TURN -> Stage.WALK;
             case GRATE -> Stage.OPEN;
             case INSPECT -> Stage.CLOSE;
             case DUCT -> Stage.SAVE;
@@ -477,7 +511,8 @@ public final class ClientSmoke {
         if (after == null) return;
         var mc = Minecraft.getInstance();
         if (mc.screen != null || mc.getOverlay() != null || mc.levelRenderer.countRenderedSections() < 1) return;
-        if (VIEWS && (stage == Stage.VIEW || stage == Stage.RED_VIEW)) compareView(mc);
+        if (VIEWS && (stage == Stage.VIEW || stage == Stage.RED_VIEW)
+                || APPROACH && after == Stage.WALK) compareView(mc);
         String filename = NAME + "-" + stage + ".png";
         next(Stage.SHOT);
         Screenshot.grab(mc.gameDirectory, filename, mc.getMainRenderTarget(), result -> mc.execute(() -> {

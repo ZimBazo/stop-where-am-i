@@ -59,6 +59,8 @@ def verifyPack = tasks.register('verifyModrinthPack') {
         }
         new ZipFile(jarFile).withCloseable { zip ->
             assert !zip.entries().any { it.name.contains('ClientSmoke') ||
+                    it.name.startsWith('swai/backrooms/VentSurvey') || it.name.startsWith('swai/backrooms/VentApproach') ||
+                    it.name.startsWith('swai/backrooms/detour/') || it.name == 'swai-detour.mixins.json' ||
                     it.name.startsWith('swai/backrooms/CoopClient') || it.name.startsWith('swai/backrooms/CoopServer') }
             assert !zip.entries().any { it.name.startsWith('catalog/') || it.name.startsWith('tasks/') }
             assert zip.getEntry('META-INF/neoforge.mods.toml') != null

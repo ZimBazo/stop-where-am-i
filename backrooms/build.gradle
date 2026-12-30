@@ -29,8 +29,12 @@ neoForge {
                 gameDirectory = layout.buildDirectory.dir('smoke')
                 systemProperty 'swai.smoke', 'true'
                 def mode = providers.gradleProperty('smoke').get()
-                systemProperty 'swai.survival', (mode in ['survival', 'views']).toString()
+                systemProperty 'swai.survival', (mode in ['survival', 'views', 'direct', 'detour']).toString()
                 systemProperty 'swai.views', (mode == 'views').toString()
+                if (mode in ['direct', 'detour']) {
+                    systemProperty 'swai.approach', mode
+                    if (mode == 'detour') programArguments.addAll('--mixin.config', 'swai-detour.mixins.json')
+                }
                 if (mode == 'resume') {
                     systemProperty 'swai.smokeBackup', providers.gradleProperty('smokeBackup').get()
                     systemProperty 'swai.smokeOrigin', providers.gradleProperty('smokeOrigin').get()
