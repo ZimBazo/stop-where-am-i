@@ -13,14 +13,31 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.RespawnAnchorBlock;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 /** Отладочный путь для оператора. Не задаёт правила выхода и возрождения в выживании. */
 final class Travel {
     private static final String RETURN_POS = Backrooms.ID + ":return_pos_v1";
     private static final String MESSAGE = "commands." + Backrooms.ID + ".";
     private static final BlockPos ENTRY = new BlockPos(24, LevelZeroGenerator.WALK_Y, 24);
+
+    // В тестовом измерении обе точки возрождения отключены. Иначе ваниль взрывает блок.
+    static void preventSpawnExplosion(PlayerInteractEvent.RightClickBlock event) {
+        var level = event.getLevel();
+        if (level.dimension() != Backrooms.LEVEL_ZERO) return;
+        var block = level.getBlockState(event.getPos()).getBlock();
+        if (block instanceof BedBlock || block instanceof RespawnAnchorBlock) {
+            event.setUseBlock(TriState.FALSE);
+            if (level.isClientSide() && !event.getEntity().isSecondaryUseActive()) {
+                event.getEntity().displayClientMessage(Component.translatable(MESSAGE + "no_respawn"), true);
+            }
+        }
+    }
 
     static void register(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("swai")

@@ -1,8 +1,32 @@
 {
-  "parent": "minecraft:block/cube_bottom_top",
+  "parent": "minecraft:block/block",
   "textures": {
-    "side": "swai_backrooms:block/light_housing",
-    "top": "swai_backrooms:block/light_housing",
-    "bottom": "swai_backrooms:block/fluorescent_light"
-  }
+    "particle": "swai_backrooms:block/light_housing",
+    "lamp": "swai_backrooms:block/fluorescent_light"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0],
+      "to": [16, 16, 16],
+      "faces": {
+        "up":    { "texture": "#particle", "cullface": "up" },
+        "north": { "texture": "#particle", "cullface": "north" },
+        "south": { "texture": "#particle", "cullface": "south" },
+        "east":  { "texture": "#particle", "cullface": "east" },
+        "west":  { "texture": "#particle", "cullface": "west" }
+      }
+    },
+    {
+      "from": [0, 0, 0],
+      "to": [16, 16, 16],
+      "shade": false,
+      "faces": {
+        "down": {
+          "texture": "#lamp",
+          "cullface": "down",
+          "neoforge_data": { "block_light": 15, "sky_light": 15, "ambient_occlusion": false }
+        }
+      }
+    }
+  ]
 }

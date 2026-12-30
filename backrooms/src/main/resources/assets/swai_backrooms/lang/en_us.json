@@ -14,5 +14,6 @@
   "commands.swai_backrooms.cancelled": "Dimension change cancelled.",
   "commands.swai_backrooms.entered": "Level 0. Type /swai return to go back.",
   "commands.swai_backrooms.spawn": "The entry point is unavailable. You returned near the Overworld spawn.",
-  "commands.swai_backrooms.returned": "You returned to the Overworld near your entry point."
+  "commands.swai_backrooms.returned": "You returned to the Overworld near your entry point.",
+  "commands.swai_backrooms.no_respawn": "You cannot set your spawn point on Level 0."
 }

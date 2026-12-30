@@ -24,5 +24,6 @@ public final class Backrooms {
         generators.register("level_0", () -> LevelZeroGenerator.CODEC);
         generators.register(bus);
         NeoForge.EVENT_BUS.addListener(Travel::register);
+        NeoForge.EVENT_BUS.addListener(Travel::preventSpawnExplosion);
     }
 }

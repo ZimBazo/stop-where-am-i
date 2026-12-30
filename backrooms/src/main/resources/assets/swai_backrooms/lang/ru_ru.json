@@ -14,5 +14,6 @@
   "commands.swai_backrooms.cancelled": "Переход в другое измерение отменён.",
   "commands.swai_backrooms.entered": "Уровень 0. Чтобы вернуться, введите /swai return.",
   "commands.swai_backrooms.spawn": "Место входа недоступно. Вы вернулись к точке появления обычного мира.",
-  "commands.swai_backrooms.returned": "Вы вернулись в обычный мир рядом с местом входа."
+  "commands.swai_backrooms.returned": "Вы вернулись в обычный мир рядом с местом входа.",
+  "commands.swai_backrooms.no_respawn": "На уровне 0 нельзя задать точку возрождения."
 }
