@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Карты · Stop, Where Am I?</title>
+<style>
+* { box-sizing:border-box }
+:root {
+    color-scheme:dark;
+    --ink:#f7f5eb; --muted:#b2b7b3; --line:#383d3c; --panel:#242828;
+    --accent:#ffd570; --player:#48eeff; --pin:#ff805f;
+    font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    background:#151818; color:var(--ink);
+}
+body, h1, p { margin:0 }
+button { font:inherit; color:inherit; cursor:pointer; border:0; padding:0; background:none; border-radius:6px }
+button:hover:enabled { background-color:var(--line) }
+button:focus-visible { outline:3px solid var(--player); outline-offset:3px }
+button:disabled { opacity:.35; cursor:default }
+svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.8; flex:none }
+header, nav, .row, .brand, .tools, .zoom, .goal { display:flex; align-items:center }
+header { justify-content:space-between; gap:14px; padding:0 4vw; border-bottom:1px solid var(--line); min-height:64px }
+.brand { font-size:18px; font-weight:720; gap:12px; letter-spacing:-.5px }
+.brand svg { color:var(--accent); width:29px; height:29px; stroke-width:3 }
+nav { gap:8px; align-self:stretch; align-items:stretch }
+nav button { font-size:15px; font-weight:600; padding:3px 16px 0; border-radius:0; color:var(--muted); border-bottom:3px solid transparent }
+nav [aria-pressed=true] { color:var(--accent); border-color:currentColor }
+.mono, .label, kbd { font:13px/1.5 ui-monospace,Menlo,Consolas,monospace; color:var(--muted) }
+.label { text-transform:uppercase; letter-spacing:1.35px; font-size:12px }
+#seed { color:var(--ink); margin-left:8px }
+#position { white-space:pre-wrap; text-align:right }
+main {
+    --gap:clamp(26px,4vw,70px);
+    --side:clamp(312px,28vw,398px);
+    display:grid; align-items:center; justify-content:center;
+    grid-template-columns:min(100dvh - 162px, 92vw - var(--side) - var(--gap)) var(--side);
+    gap:var(--gap); min-height:calc(100dvh - 65px); padding:24px 4vw;
+}
+canvas {
+    display:block; width:100%; aspect-ratio:1; height:auto; touch-action:none;
+    outline:1px solid #ffffff2b; box-shadow:0 8px 32px #0004;
+}
+.tools, .row { justify-content:space-between; gap:8px }
+.tools { margin-top:12px; flex-wrap:wrap }
+.tools button, #arrows button { display:grid; place-items:center; width:38px; height:38px; background:var(--panel) }
+#scale { min-width:62px; text-align:center }
+#locate { margin-left:6px; color:var(--player) }
+h1 { font-size:clamp(36px,3.5vw,56px); letter-spacing:-.045em; line-height:1.05; margin:10px 0 0; text-wrap:balance }
+section { border-top:1px solid var(--line); margin-top:clamp(20px,3.8vh,40px); padding-top:20px }
+#route { display:flex; align-items:center; gap:10px; padding:6px 0; font-size:14px }
+#route::after { content:""; width:34px; height:20px; border-radius:10px; background:radial-gradient(circle at 10px, white 6px, transparent 7px),#565e5b }
+#route[aria-pressed=true]::after { background:radial-gradient(circle at 24px, #271810 6px, transparent 7px),var(--pin) }
+#goals { display:grid; gap:6px; margin:12px 0 8px }
+.goal { gap:12px; padding:13px 12px; text-align:left; background:var(--panel); border:1px solid transparent; font-weight:550 }
+.goal[aria-pressed=true] { border-color:var(--pin); background:#ff805f13 }
+.goal b { display:grid; place-items:center; width:24px; height:24px; flex:none; border-radius:50%; background:var(--ink); color:#16191a; font-size:14px }
+.goal[aria-pressed=true] b { background:var(--pin) }
+.goal .mono { margin-left:auto; white-space:nowrap }
+small { color:var(--muted); font-size:14px }
+.you { display:flex; gap:10px; align-items:center; font-weight:600 }
+.you::before { content:""; background:var(--player); width:11px; height:11px; border:2px solid white; border-radius:50% }
+#status { min-height:24px; margin:7px 0 14px; color:var(--accent); font-size:15px }
+#arrows { display:grid; gap:4px; grid-template-columns:repeat(3,auto) }
+#arrows button:first-child { grid-column:2 }
+#arrows button:nth-child(2) { grid-column:1 }
+#arrows button { font-size:21px; touch-action:manipulation }
+#reset { display:flex; align-items:center; gap:8px; font-size:15px; padding:9px 0 }
+kbd { background:var(--panel); border:1px solid var(--line); border-radius:4px; padding:2px 5px }
+@media (max-height:665px) and (min-width:831px) {
+    main { grid-template-columns:min(510px, 92vw - var(--side) - var(--gap)) var(--side); padding-block:12px }
+    section { margin-top:16px; padding-top:14px }
+}
+@media (max-width:830px), (orientation:portrait) {
+    header { flex-wrap:wrap; padding-top:14px; gap:8px }
+    nav { width:100%; order:3; justify-content:center; height:46px }
+    .brand { font-size:16px }
+    .brand svg { width:22px; height:22px }
+    main { grid-template-columns:min(92vw,max(290px,70dvh)); min-height:0; gap:18px; padding:18px 4vw 34px }
+    aside { display:flex; flex-direction:column; min-width:0 }
+    aside section:last-child { order:-1; margin:0 0 16px; padding:0 0 12px; border-top:none; border-bottom:1px solid var(--line) }
+    #status { margin:4px 0 }
+    #position { font-size:12px; overflow-wrap:anywhere }
+    h1 { font-size:30px }
+    section { margin-top:16px; padding-top:12px }
+    .tools button, #arrows button { width:44px; height:44px }
+    .goal { gap:8px; padding-inline:8px }
+    #sector { overflow-wrap:anywhere }
+    #seed { font-size:12px }
+}
+</style>
+<header>
+    <div class="brand"><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M28 11V2H2V28H17V20H10V10H20V15H28V28H23"/></svg>Stop, Where Am I?</div>
+    <nav aria-label="Мир"><button>Backrooms</button><button>Liminal Spaces</button></nav>
+    <span class="mono">Сид<span id="seed"></span></span>
+</header>
+<main>
+    <div>
+        <canvas id="map" aria-label="Карта с точками старта и выхода"></canvas>
+        <div class="tools">
+            <div class="zoom">
+                <button id="minus" aria-label="Отдалить" title="Отдалить"><svg viewBox="0 0 20 20"><path d="M3 10H17"/></svg></button>
+                <span class="mono" id="scale"></span>
+                <button id="plus" aria-label="Приблизить" title="Приблизить"><svg viewBox="0 0 20 20"><path d="M3 10H17M10 3V17"/></svg></button>
+                <button id="locate" aria-label="Приблизить игрока" title="Приблизить игрока"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6"/><circle cx="10" cy="10" r="1"/><path d="M10 0V5M10 15V20M0 10H5M15 10H20"/></svg></button>
+                <button id="fit" aria-label="Показать всю карту" title="Показать всю карту"><svg viewBox="0 0 20 20"><path d="M2 7V2H7M13 2H18V7M18 13V18H13M7 18H2V13"/></svg></button>
+            </div>
+            <span class="mono" id="size"></span>
+        </div>
+    </div>
+    <aside>
+        <div id="sector" class="label"></div>
+        <h1></h1>
+        <section>
+            <div class="row"><span class="label">Цели</span><button id="route" aria-pressed="true">Путь от старта</button></div>
+            <div id="goals"></div>
+            <small>Число шагов от старта до каждой цели.</small>
+        </section>
+        <section>
+            <div class="row"><span class="you">Вы</span><span id="position" class="mono"></span></div>
+            <p id="status" role="status"></p>
+            <div class="row">
+                <div>
+                    <small>Ходьба <kbd>WASD</kbd> или <kbd>←↑↓→</kbd></small>
+                    <button id="reset"><svg viewBox="0 0 20 20"><path d="M2 3V9H8M2 9A8 8 0 1 1 4 15"/></svg>На старт</button>
+                </div>
+                <div id="arrows" aria-label="Ходьба">
+                    <button aria-label="Вверх">↑</button><button aria-label="Влево">←</button>
+                    <button aria-label="Вниз">↓</button><button aria-label="Вправо">→</button>
+                </div>
+            </div>
+        </section>
+    </aside>
+</main>
+<script>
+"use strict";
+const atlas = __ATLAS_DATA__;
+const $ = id => document.getElementById(id);
+const canvas = $("map"), ctx = canvas.getContext("2d");
+const tabs = document.querySelectorAll("nav button");
+const states = atlas.maps.map(data => {
+    const image = new Image();
+    image.onload = render;
+    image.src = data.image;
+    return { ...data, image, n:data.rows.length, player:data.start, zoom:1, dx:0, dz:0,
+             selected:0, reached:new Set(), steps:0, message:"На старте" };
+});
+let map, width, drag;
+const same = (a,b) => a[0] === b[0] && a[1] === b[1];
+const clamp = (v,min,max) => Math.max(min, Math.min(max,v));
+const pressed = (button,on) => button.setAttribute("aria-pressed", String(on));
+const unit = () => width * map.zoom / map.n;
+const project = ([x,z]) => [(x+.5)*unit()+map.dx, (z+.5)*unit()+map.dz];
+const pin = goal => project(goal.path.at(-1));
+const maxZoom = () => Math.max(3, 36 * map.n / width);
+
+function render() {
+    const edge = width * (1-map.zoom);
+    map.dx = clamp(map.dx,edge,0);
+    map.dz = clamp(map.dz,edge,0);
+    $("scale").textContent = Math.round(map.zoom*100) + "%";
+    $("minus").disabled = map.zoom <= 1;
+    $("plus").disabled = map.zoom >= maxZoom();
+    canvas.style.cursor = drag ? "grabbing" : map.zoom > 1 ? "grab" : "default";
+    ctx.clearRect(0,0,width,width);
+    if (!map.image.naturalWidth) return;
+    ctx.imageSmoothingEnabled = unit() < 12;
+    ctx.drawImage(map.image,map.dx,map.dz,width*map.zoom,width*map.zoom);
+    const ink = "#172026", accent = "#ff805f";
+    function dot([x,z],r,color) {
+        ctx.beginPath();
+        ctx.arc(x,z,r,0,Math.PI*2);
+        ctx.fillStyle = color;
+        ctx.fill();
+    }
+    if ($("route").getAttribute("aria-pressed") === "true") {
+        ctx.beginPath();
+        const path = map.goals[map.selected].path;
+        ctx.moveTo(...project(path[0]));
+        for (const tile of path) ctx.lineTo(...project(tile));
+        ctx.lineJoin = ctx.lineCap = "round";
+        const thickness = clamp(unit()*.24,2.3,6);
+        for (const [color,w] of [[ink,thickness+2.6],[accent,thickness]]) {
+            ctx.strokeStyle = color;
+            ctx.lineWidth = w;
+            ctx.stroke();
+        }
+    }
+    if (!same(map.player,map.start)) {
+        const start = project(map.start);
+        dot(start,7,ink);
+        dot(start,5,"white");
+        dot(start,2,ink);
+    }
+    map.goals.forEach((goal,i) => {
+        const [x,z] = pin(goal);
+        if (x < 0 || z < 0 || x > width || z > width) return;
+        const label = [clamp(x,13,width-13), z < 32 ? z+18 : z-18];
+        const color = i === map.selected ? accent : "white";
+        ctx.beginPath();
+        ctx.moveTo(x,z);
+        ctx.lineTo(...label);
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 4;
+        ctx.stroke();
+        dot([x,z],4,ink);
+        dot([x,z],2,color);
+        dot(label,13,ink);
+        dot(label,11,color);
+        ctx.fillStyle = ink;
+        ctx.font = "bold 14px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(i+1,label[0],label[1]+.5);
+    });
+    const player = project(map.player), radius = clamp(unit()*.36,7,12);
+    dot(player,radius+2,ink);
+    dot(player,radius,"white");
+    dot(player,radius-2,"#00c2df");
+}
+
+function zoom(value,x=width/2,z=width/2) {
+    const next = clamp(value,1,maxZoom());
+    map.dx = x - (x-map.dx)*next/map.zoom;
+    map.dz = z - (z-map.dz)*next/map.zoom;
+    map.zoom = next;
+    render();
+}
+function follow(center) {
+    const [x,z] = project(map.player);
+    const pad = width*.2;
+    if (center || x<pad || z<pad || x>width-pad || z>width-pad) {
+        map.dx += width/2-x;
+        map.dz += width/2-z;
+    }
+    render();
+}
+function update() {
+    const radius = Math.floor(map.n / atlas.size / 2);
+    const world = (base,local) => (base-radius)*atlas.size + local;
+    $("position").textContent = "X " + world(atlas.x,map.player[0]) + "   Z " + world(atlas.z,map.player[1]);
+    $("status").textContent = map.message + "  ·  Шаги " + map.steps;
+    map.goals.forEach((goal,i) => {
+        const button = $("goals").children[i];
+        pressed(button, i === map.selected);
+        button.lastChild.textContent = (map.reached.has(i) ? "✓ " : "") + (goal.path.length-1);
+    });
+}
+function select(i) {
+    map.selected = i;
+    update();
+    render();
+}
+function openMap(index) {
+    map = states[index];
+    drag = null;
+    tabs.forEach((button,i) => pressed(button, i === index));
+    document.documentElement.style.setProperty("--accent", index ? "#bdda91" : "#ffd570");
+    document.querySelector("h1").textContent = map.name;
+    $("size").textContent = map.n + " × " + map.n;
+    $("goals").replaceChildren();
+    map.goals.forEach((goal,i) => {
+        const button = document.createElement("button");
+        button.className = "goal";
+        button.title = goal.name + " · показать путь от старта";
+        const badge = document.createElement("b"), distance = document.createElement("span");
+        badge.textContent = i+1;
+        distance.className = "mono";
+        button.append(badge,goal.name,distance);
+        button.onclick = () => select(i);
+        $("goals").append(button);
+    });
+    update();
+    render();
+}
+function step([dx,dz]) {
+    const x = map.player[0]+dx, z = map.player[1]+dz;
+    const cell = map.rows[z]?.[x];
+    if (!cell || atlas.blocked.includes(cell)) {
+        map.message = cell ? "Проход закрыт" : "Край карты";
+    } else {
+        map.player = [x,z];
+        map.steps++;
+        const goal = map.goals.findIndex(g => same(g.path.at(-1), map.player));
+        if (goal >= 0) {
+            map.reached.add(goal);
+            map.message = "Цель достигнута · " + map.goals[goal].name;
+        } else {
+            map.message = same(map.player,map.start) ? "На старте" : "В пути";
+        }
+    }
+    update();
+    follow(false);
+}
+
+const directions = [[0,-1],[-1,0],[0,1],[1,0]];
+document.querySelectorAll("#arrows button").forEach((b,i) => b.onclick = () => step(directions[i]));
+document.addEventListener("keydown",event => {
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
+    const index = ["ArrowUp","ArrowLeft","ArrowDown","ArrowRight","KeyW","KeyA","KeyS","KeyD"].indexOf(event.code);
+    if (index < 0) return;
+    event.preventDefault();
+    step(directions[index%4]);
+});
+$("reset").onclick = () => {
+    map.player = map.start;
+    map.steps = 0;
+    map.reached.clear();
+    map.message = "На старте";
+    update();
+    follow(true);
+};
+$("route").onclick = () => {
+    pressed($("route"), $("route").getAttribute("aria-pressed") !== "true");
+    render();
+};
+$("plus").onclick = () => zoom(map.zoom*1.5);
+$("minus").onclick = () => zoom(map.zoom/1.5);
+$("fit").onclick = () => zoom(1);
+$("locate").onclick = () => {
+    map.zoom = Math.max(map.zoom,22*map.n/width);
+    follow(true);
+};
+canvas.onwheel = e => {
+    if (e.ctrlKey || e.metaKey || (map.zoom === 1 && e.deltaY > 0)) return;
+    e.preventDefault();
+    zoom(map.zoom * Math.exp(-clamp(e.deltaY,-120,120)*.003), e.offsetX,e.offsetY);
+};
+canvas.onpointerdown = e => {
+    if (!e.isPrimary || e.button !== 0) return;
+    canvas.setPointerCapture(e.pointerId);
+    drag = { x:e.clientX, z:e.clientY, dx:map.dx, dz:map.dz };
+};
+canvas.onpointermove = e => {
+    if (!e.isPrimary || !drag) return;
+    map.dx = drag.dx + e.clientX-drag.x;
+    map.dz = drag.dz + e.clientY-drag.z;
+    render();
+};
+canvas.onpointerup = e => {
+    if (!e.isPrimary || !drag) return;
+    if (Math.hypot(e.clientX-drag.x, e.clientY-drag.z) < 5) {
+        const i = map.goals.findIndex(goal => {
+            const [x,z] = pin(goal);
+            return Math.hypot(e.offsetX-x,e.offsetY-z) < 31;
+        });
+        if (i >= 0) select(i);
+    }
+};
+canvas.onlostpointercapture = e => { if (e.isPrimary) { drag = null; render(); } };
+function resize() {
+    const next = canvas.getBoundingClientRect().width;
+    if (!next) return;
+    for (const state of states) {
+        state.dx *= next/(width || next);
+        state.dz *= next/(width || next);
+    }
+    width = next;
+    canvas.width = canvas.height = Math.round(width * window.devicePixelRatio);
+    const dpr = canvas.width / width;
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    if (map) render();
+}
+$("seed").textContent = atlas.seed;
+$("sector").textContent = "Центральный участок  " + atlas.x + ", " + atlas.z;
+tabs.forEach((button,i) => button.onclick = () => openMap(i));
+resize();
+new ResizeObserver(resize).observe(canvas);
+openMap(0);
+</script>
+</html>
