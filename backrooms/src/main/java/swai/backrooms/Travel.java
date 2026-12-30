@@ -15,6 +15,7 @@ import net.minecraft.world.entity.Pose;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.RespawnAnchorBlock;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
@@ -109,7 +110,16 @@ final class Travel {
                 && ground.getFluidState().isEmpty() && !player.getType().isBlockDangerous(ground)
                 && level.isEmptyBlock(feet) && level.isEmptyBlock(feet.above())
                 && level.noCollision(bounds) && !level.containsAnyLiquid(bounds)
-                && level.getEntitiesOfClass(ServerPlayer.class, bounds).isEmpty();
+                && freeOfPlayers(level, bounds);
+    }
+
+    // Сразу после перехода игрок уже в списке уровня, но чанк ещё может быть
+    // недоступен поиску сущностей по области. Наблюдатели места не занимают.
+    static boolean freeOfPlayers(ServerLevel level, AABB bounds) {
+        for (var other : level.players()) {
+            if (!other.isSpectator() && other.getBoundingBox().intersects(bounds)) return false;
+        }
+        return true;
     }
 
     private static int fail(CommandSourceStack source, String key) {

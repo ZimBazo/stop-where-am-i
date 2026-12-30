@@ -16,6 +16,9 @@ def smokeTest = providers.gradleProperty('smoke').isPresent()
 sourceSets.create('smoke') {
     compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
 }
+sourceSets.create('coop') {
+    compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+}
 
 neoForge {
     version = neoVersion
@@ -56,3 +59,4 @@ processResources {
 }
 
 apply from: 'modrinth.gradle'
+if (providers.gradleProperty('coop').isPresent()) apply from: 'coop.gradle'

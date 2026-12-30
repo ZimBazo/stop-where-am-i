@@ -58,7 +58,8 @@ def verifyPack = tasks.register('verifyModrinthPack') {
             assert zip.getInputStream(zip.getEntry(jarPath)).bytes == jarFile.bytes
         }
         new ZipFile(jarFile).withCloseable { zip ->
-            assert !zip.entries().any { it.name.contains('ClientSmoke') }
+            assert !zip.entries().any { it.name.contains('ClientSmoke') ||
+                    it.name.startsWith('swai/backrooms/CoopClient') || it.name.startsWith('swai/backrooms/CoopServer') }
             assert !zip.entries().any { it.name.startsWith('catalog/') || it.name.startsWith('tasks/') }
             assert zip.getEntry('META-INF/neoforge.mods.toml') != null
             assert zip.getEntry('data/swai_backrooms/dimension/level_0.json') != null
@@ -72,5 +73,5 @@ def verifyPack = tasks.register('verifyModrinthPack') {
 }
 
 tasks.named('check') {
-    dependsOn verifyPack, 'compileSmokeJava'
+    dependsOn verifyPack, 'compileSmokeJava', 'compileCoopJava'
 }

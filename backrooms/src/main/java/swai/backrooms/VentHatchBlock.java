@@ -80,7 +80,7 @@ final class VentHatchBlock extends Block {
         var start = new BlockPos(vent.x(), DUCT_Y, vent.z());
         var direction = Direction.fromDelta(vent.dx(), 0, vent.dz());
         var bounds = player.getDimensions(Pose.SWIMMING).makeBoundingBox(start.getBottomCenter());
-        if (!level.getEntitiesOfClass(ServerPlayer.class, bounds).isEmpty() || !level.noCollision(bounds)) return false;
+        if (!Travel.freeOfPlayers(level, bounds) || !level.noCollision(bounds)) return false;
         // На стыке со старыми чанками вторая половина лаза может отсутствовать.
         for (int i = 0; i <= vent.length(); i++) {
             var pos = start.relative(direction, i);

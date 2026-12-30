@@ -1,0 +1,27 @@
+// Только для prototypes/vent-coop/run.py. Все три процесса используют один набор классов.
+def runId = providers.gradleProperty('coop').get()
+def port = providers.gradleProperty('coopPort').get().toInteger()
+if (!(runId ==~ /swai-coop-[a-z0-9_]+/) || !(port in 1024..65535) || project.hasProperty('smoke')) {
+    throw new GradleException('Для проверки вдвоём используй prototypes/vent-coop/run.py')
+}
+def root = layout.buildDirectory.dir("coop/${runId}")
+neoForge.mods.swai_backrooms.sourceSet sourceSets.coop
+neoForge.runs {
+    coopServer {
+        server()
+        gameDirectory = root.map { it.dir('server') }
+        programArgument '--nogui'
+        systemProperty 'swai.coop', 'true'
+        jvmArgument '-Xmx1G'
+    }
+    ['First', 'Second'].each { role ->
+        create("coop${role}") {
+            client()
+            gameDirectory = root.map { it.dir(role) }
+            systemProperty 'swai.coop', 'true'
+            jvmArgument '-Xmx1536M'
+            programArguments.addAll('--username', "Swai${role}".toString(),
+                    '--quickPlayMultiplayer', "127.0.0.1:${port}".toString(), '--width', '640', '--height', '360')
+        }
+    }
+}
