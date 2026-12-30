@@ -20,6 +20,7 @@ public class Checks {
         brokenMap();
         int count = Integer.parseInt(args[0]);
         if (count < 1 || count > 10000) throw new IllegalArgumentException("Допустимо 1–10000 сидов");
+        VentChecks.sweep(count);
         for (boolean summer : new boolean[]{false, true}) {
             sweep(summer, count);
             sameArtwork(summer);
