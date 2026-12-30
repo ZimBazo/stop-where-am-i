@@ -8,12 +8,17 @@
   "block.swai_backrooms.fluorescent_light": "Fluorescent Light",
   "block.swai_backrooms.vent": "Vent Grille",
   "commands.swai_backrooms.overworld_only": "You can only enter Level 0 from the Overworld.",
-  "commands.swai_backrooms.level_zero_only": "You can only use this command to return from Level 0.",
   "commands.swai_backrooms.missing_dimension": "Dimension unavailable. Check that the mod's data pack loaded.",
   "commands.swai_backrooms.no_space": "No safe destination found. You stayed where you were.",
   "commands.swai_backrooms.cancelled": "Dimension change cancelled.",
   "commands.swai_backrooms.entered": "Level 0. Type /swai return to go back.",
   "commands.swai_backrooms.spawn": "The entry point is unavailable. You returned near the Overworld spawn.",
   "commands.swai_backrooms.returned": "You returned to the Overworld near your entry point.",
-  "commands.swai_backrooms.no_respawn": "You cannot set your spawn point on Level 0."
+  "commands.swai_backrooms.no_respawn": "You cannot set your spawn point in the Backrooms.",
+  "block.swai_backrooms.red_wallpaper": "Red Wallpaper",
+  "block.swai_backrooms.red_baseboard": "Red Wallpaper with Baseboard",
+  "block.swai_backrooms.red_carpet": "Red Fitted Carpet",
+  "block.swai_backrooms.red_ceiling": "Red Suspended Ceiling Tile",
+  "block.swai_backrooms.red_light": "Red Rooms Light",
+  "commands.swai_backrooms.backrooms_only": "You can only use this command to return from the Backrooms."
 }

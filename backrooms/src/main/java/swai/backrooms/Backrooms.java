@@ -16,6 +16,12 @@ public final class Backrooms {
     public static final String ID = "swai_backrooms";
     public static final ResourceKey<Level> LEVEL_ZERO = ResourceKey.create(
             Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath(ID, "level_0"));
+    public static final ResourceKey<Level> RED_ROOMS = ResourceKey.create(
+            Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath(ID, "level_0_1"));
+
+    static boolean isBackrooms(Level level) {
+        return level.dimension() == LEVEL_ZERO || level.dimension() == RED_ROOMS;
+    }
 
     public Backrooms(IEventBus bus) {
         LobbyBlocks.register(bus);

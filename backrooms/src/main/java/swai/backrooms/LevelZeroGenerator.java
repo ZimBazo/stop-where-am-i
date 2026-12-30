@@ -1,6 +1,8 @@
 package swai.backrooms;
 
+import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
@@ -30,17 +32,21 @@ import swai.Lobby;
 
 /** Один участок плана занимает ровно 3 × 3 чанка. Соседние чанки загружать не нужно. */
 final class LevelZeroGenerator extends ChunkGenerator {
-    static final MapCodec<LevelZeroGenerator> CODEC = Biome.CODEC.fieldOf("biome")
-            .xmap(LevelZeroGenerator::new, generator -> generator.biome);
+    static final MapCodec<LevelZeroGenerator> CODEC = RecordCodecBuilder.mapCodec(builder ->
+            builder.group(Biome.CODEC.fieldOf("biome").forGetter(g -> g.biome),
+                    Codec.BOOL.optionalFieldOf("red_rooms", false).forGetter(g -> g.red))
+                    .apply(builder, LevelZeroGenerator::new));
     static final int WALK_Y = 64;
     private static final int BOTTOM = WALK_Y - 2;
-    private static final int ROOF = WALK_Y + 4;
+    private static final int ROOF = WALK_Y + 5;
     private final Holder<Biome> biome;
+    private final boolean red;
     private volatile long seed;
 
-    private LevelZeroGenerator(Holder<Biome> biome) {
+    private LevelZeroGenerator(Holder<Biome> biome, boolean red) {
         super(new FixedBiomeSource(biome));
         this.biome = biome;
+        this.red = red;
     }
 
     @Override
@@ -55,26 +61,46 @@ final class LevelZeroGenerator extends ChunkGenerator {
         return ChunkGeneratorStructureState.createForFlat(random, seed, biomeSource, Stream.empty());
     }
 
-    private char[][] plan(int x, int z) {
-        return Lobby.region(seed, Math.floorDiv(x, Lobby.SIZE), Math.floorDiv(z, Lobby.SIZE));
+    private record Plan(char[][] cells, int highX, int highZ, boolean wide) {
+        // Вытянутая высокая секция с двумя низкими перемычками даёт ориентир в коридорах.
+        boolean raised(int x, int z) {
+            int along = Math.abs(wide ? x - highX : z - highZ);
+            int across = Math.abs(wide ? z - highZ : x - highX);
+            return across <= 6 && along <= 14 && along != 7;
+        }
     }
 
-    private BlockState[] column(char[][] cells, int x, int z) {
-        char cell = cells[Math.floorMod(z, Lobby.SIZE)][Math.floorMod(x, Lobby.SIZE)];
+    private Plan plan(int x, int z) {
+        int rx = Math.floorDiv(x, Lobby.SIZE), rz = Math.floorDiv(z, Lobby.SIZE);
+        long profile = Lobby.finish(seed, rx, rz);
+        return new Plan(Lobby.region(seed, rx, rz), 16 + (int) (profile & 15),
+                16 + (int) ((profile >>> 4) & 15), (profile & 256) != 0);
+    }
+
+    private BlockState[] column(Plan plan, int x, int z) {
+        int lx = Math.floorMod(x, Lobby.SIZE), lz = Math.floorMod(z, Lobby.SIZE);
+        char cell = plan.cells[lz][lx];
         boolean solid = cell == '#' || cell == 'p';
+        boolean raised = plan.raised(lx, lz);
         // Вариации отделки зависят только от столбца, независимо от порядка загрузки чанков.
         long detail = Lobby.finish(seed, x, z);
-        Block panel = detail % 17 == 0 ? LobbyBlocks.WORN_WALLPAPER.get() : LobbyBlocks.WALLPAPER.get();
-        Block ceiling = cell == 'l' ? LobbyBlocks.FLUORESCENT_LIGHT.get()
-                : !solid && detail % 251 == 0 ? LobbyBlocks.VENT.get() : LobbyBlocks.CEILING_TILE.get();
-        Block carpet = cell == 'w' ? LobbyBlocks.DAMP_CARPET.get() : LobbyBlocks.CARPET.get();
+        Block wall = red ? LobbyBlocks.RED_WALLPAPER.get() : LobbyBlocks.WALLPAPER.get();
+        Block base = red ? LobbyBlocks.RED_BASEBOARD.get() : LobbyBlocks.BASEBOARD.get();
+        Block panel = !red && detail % 17 == 0 ? LobbyBlocks.WORN_WALLPAPER.get() : wall;
+        Block tile = red ? LobbyBlocks.RED_CEILING.get() : LobbyBlocks.CEILING_TILE.get();
+        Block lamp = red ? LobbyBlocks.RED_LIGHT.get() : LobbyBlocks.FLUORESCENT_LIGHT.get();
+        Block ceiling = cell == 'l' ? lamp : !solid && detail % 251 == 0 ? LobbyBlocks.VENT.get() : tile;
+        Block carpet = red ? LobbyBlocks.RED_CARPET.get()
+                : cell == 'w' ? LobbyBlocks.DAMP_CARPET.get() : LobbyBlocks.CARPET.get();
+        Block upper = solid ? wall : Blocks.AIR;
         return new BlockState[] {
             Blocks.BEDROCK.defaultBlockState(),
             carpet.defaultBlockState(),
-            (solid ? LobbyBlocks.BASEBOARD.get() : Blocks.AIR).defaultBlockState(),
+            (solid ? base : Blocks.AIR).defaultBlockState(),
             (solid ? panel : Blocks.AIR).defaultBlockState(),
-            (solid ? LobbyBlocks.WALLPAPER.get() : Blocks.AIR).defaultBlockState(),
-            ceiling.defaultBlockState(),
+            upper.defaultBlockState(),
+            (raised ? upper : ceiling).defaultBlockState(),
+            (raised ? ceiling : tile).defaultBlockState(),
             Blocks.BEDROCK.defaultBlockState()
         };
     }
@@ -84,14 +110,14 @@ final class LevelZeroGenerator extends ChunkGenerator {
                                                         StructureManager structures, ChunkAccess chunk) {
         int startX = chunk.getPos().getMinBlockX();
         int startZ = chunk.getPos().getMinBlockZ();
-        char[][] cells = plan(startX, startZ);
+        Plan plan = plan(startX, startZ);
         var pos = new BlockPos.MutableBlockPos();
         var floor = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.OCEAN_FLOOR_WG);
         var surface = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE_WG);
         for (int dz = 0; dz < 16; dz++) {
             for (int dx = 0; dx < 16; dx++) {
                 int x = startX + dx, z = startZ + dz;
-                var blocks = column(cells, x, z);
+                var blocks = column(plan, x, z);
                 for (int i = 0; i < blocks.length; i++) {
                     if (!blocks[i].isAir()) chunk.setBlockState(pos.set(x, BOTTOM + i, z), blocks[i], false);
                 }

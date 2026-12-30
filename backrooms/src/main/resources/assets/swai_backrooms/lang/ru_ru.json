@@ -8,12 +8,17 @@
   "block.swai_backrooms.fluorescent_light": "Люминесцентный светильник",
   "block.swai_backrooms.vent": "Вентиляционная решётка",
   "commands.swai_backrooms.overworld_only": "Войти на уровень 0 можно только из обычного мира.",
-  "commands.swai_backrooms.level_zero_only": "Вернуться этой командой можно только с уровня 0.",
   "commands.swai_backrooms.missing_dimension": "Измерение недоступно. Проверьте загрузку набора данных мода.",
   "commands.swai_backrooms.no_space": "Безопасное место для перехода не найдено. Вы остались на месте.",
   "commands.swai_backrooms.cancelled": "Переход в другое измерение отменён.",
   "commands.swai_backrooms.entered": "Уровень 0. Чтобы вернуться, введите /swai return.",
   "commands.swai_backrooms.spawn": "Место входа недоступно. Вы вернулись к точке появления обычного мира.",
   "commands.swai_backrooms.returned": "Вы вернулись в обычный мир рядом с местом входа.",
-  "commands.swai_backrooms.no_respawn": "На уровне 0 нельзя задать точку возрождения."
+  "commands.swai_backrooms.no_respawn": "В Закулисье нельзя задать точку возрождения.",
+  "block.swai_backrooms.red_wallpaper": "Красные обои",
+  "block.swai_backrooms.red_baseboard": "Красные обои с плинтусом",
+  "block.swai_backrooms.red_carpet": "Красный ковролин",
+  "block.swai_backrooms.red_ceiling": "Красная плита подвесного потолка",
+  "block.swai_backrooms.red_light": "Светильник Красных комнат",
+  "commands.swai_backrooms.backrooms_only": "Вернуться этой командой можно только из Закулисья."
 }

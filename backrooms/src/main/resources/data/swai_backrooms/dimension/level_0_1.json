@@ -1,0 +1,8 @@
+{
+  "type": "swai_backrooms:level_0",
+  "generator": {
+    "type": "swai_backrooms:level_0",
+    "biome": "minecraft:the_void",
+    "red_rooms": true
+  }
+}

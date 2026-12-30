@@ -25,6 +25,13 @@ final class LobbyBlocks {
             Properties.of().mapColor(MapColor.SAND).strength(0.4F).sound(SoundType.GLASS).lightLevel(state -> 15));
     static final DeferredBlock<Block> VENT = block("vent",
             Properties.of().mapColor(MapColor.METAL).strength(2.0F).sound(SoundType.METAL));
+    static final DeferredBlock<Block> RED_WALLPAPER = block("red_wallpaper", wall().mapColor(MapColor.COLOR_RED));
+    static final DeferredBlock<Block> RED_BASEBOARD = block("red_baseboard", wall().mapColor(MapColor.COLOR_RED));
+    static final DeferredBlock<Block> RED_CARPET = block("red_carpet", carpet(MapColor.TERRACOTTA_RED));
+    static final DeferredBlock<Block> RED_CEILING = block("red_ceiling",
+            Properties.of().mapColor(MapColor.TERRACOTTA_RED).strength(0.5F).sound(SoundType.CALCITE));
+    static final DeferredBlock<Block> RED_LIGHT = block("red_light",
+            Properties.of().mapColor(MapColor.COLOR_ORANGE).strength(0.4F).sound(SoundType.GLASS).lightLevel(state -> 14));
 
     private static Properties wall() {
         return Properties.of().mapColor(MapColor.COLOR_YELLOW).strength(1.5F).sound(SoundType.WOOD);

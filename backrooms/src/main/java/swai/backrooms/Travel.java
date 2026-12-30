@@ -26,10 +26,10 @@ final class Travel {
     private static final String MESSAGE = "commands." + Backrooms.ID + ".";
     private static final BlockPos ENTRY = new BlockPos(24, LevelZeroGenerator.WALK_Y, 24);
 
-    // В тестовом измерении обе точки возрождения отключены. Иначе ваниль взрывает блок.
+    // В обоих измерениях точки возрождения отключены. Иначе ваниль взрывает блок.
     static void preventSpawnExplosion(PlayerInteractEvent.RightClickBlock event) {
         var level = event.getLevel();
-        if (level.dimension() != Backrooms.LEVEL_ZERO) return;
+        if (!Backrooms.isBackrooms(level)) return;
         var block = level.getBlockState(event.getPos()).getBlock();
         if (block instanceof BedBlock || block instanceof RespawnAnchorBlock) {
             event.setUseBlock(TriState.FALSE);
@@ -48,8 +48,8 @@ final class Travel {
 
     private static int travel(CommandSourceStack source, boolean entering) throws CommandSyntaxException {
         var player = source.getPlayerOrException();
-        if (player.level().dimension() != (entering ? Level.OVERWORLD : Backrooms.LEVEL_ZERO)) {
-            return fail(source, entering ? "overworld_only" : "level_zero_only");
+        if (entering ? player.level().dimension() != Level.OVERWORLD : !Backrooms.isBackrooms(player.level())) {
+            return fail(source, entering ? "overworld_only" : "backrooms_only");
         }
         var target = source.getServer().getLevel(entering ? Backrooms.LEVEL_ZERO : Level.OVERWORLD);
         if (target == null) return fail(source, "missing_dimension");
@@ -71,12 +71,7 @@ final class Travel {
         }
         if (landing.isEmpty()) return fail(source, "no_space");
 
-        var pos = landing.get().getBottomCenter();
-        player.teleportTo(target, pos.x, pos.y, pos.z, Set.of(), player.getYRot(), player.getXRot());
-        // NeoForge позволяет отменить смену измерения внутри teleportTo.
-        if (player.serverLevel() != target) return fail(source, "cancelled");
-        player.setDeltaMovement(Vec3.ZERO);
-        player.resetFallDistance();
+        if (!move(player, target, landing.get(), player.getYRot(), player.getXRot())) return fail(source, "cancelled");
         if (saveOrigin) data.putLong(RETURN_POS, origin.asLong());
         else data.remove(RETURN_POS);
 
@@ -85,7 +80,17 @@ final class Travel {
         return 1;
     }
 
-    private static boolean openRoom(ServerLevel level, BlockPos pos, ServerPlayer player) {
+    static boolean move(ServerPlayer player, ServerLevel target, BlockPos feet, float yaw, float pitch) {
+        var pos = feet.getBottomCenter();
+        // NeoForge позволяет отменить смену измерения внутри teleportTo.
+        if (!player.teleportTo(target, pos.x, pos.y, pos.z, Set.of(), yaw, pitch)
+                || player.serverLevel() != target) return false;
+        player.setDeltaMovement(Vec3.ZERO);
+        player.resetFallDistance();
+        return true;
+    }
+
+    static boolean openRoom(ServerLevel level, BlockPos pos, ServerPlayer player) {
         if (!safe(level, pos, player)) return false;
         for (var direction : Direction.Plane.HORIZONTAL) {
             if (!safe(level, pos.relative(direction), player)) return false;
