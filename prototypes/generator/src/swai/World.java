@@ -41,7 +41,26 @@ record World(long seed, boolean summer) {
         for (char[] row : cells) Arrays.fill(row, '#');
         if (summer) Suburb.build(cells, edges, layout, detail);
         else Lobby.build(cells, edges, layout, detail);
+        // Помимо основного проёма возможны боковые проходы или общие газоны.
+        gaps(cells, key(x, z - 1, SOUTH), false, 0);
+        gaps(cells, key(x, z, SOUTH), false, SIZE - 1);
+        gaps(cells, key(x - 1, z, EAST), true, 0);
+        gaps(cells, key(x, z, EAST), true, SIZE - 1);
         return cells;
+    }
+
+    private void gaps(char[][] cells, long edgeKey, boolean vertical, int border) {
+        var random = new SplittableRandom(mix(edgeKey));
+        int i = random.nextInt(1, 9);
+        while (i < SIZE - 2) {
+            int end = Math.min(SIZE - 1, i + (summer ? random.nextInt(8, 25) : random.nextInt(2, 9)));
+            for (; i < end; i++) {
+                int x = vertical ? border : i;
+                int z = vertical ? i : border;
+                if (cells[z][x] == '#') cells[z][x] = summer ? 'g' : '.';
+            }
+            i += summer ? random.nextInt(3, 8) : random.nextInt(5, 14);
+        }
     }
 
     char[][] window(int x, int z, int radius) {

@@ -22,6 +22,7 @@ public class Checks {
         if (count < 1 || count > 10000) throw new IllegalArgumentException("Допустимо 1–10000 сидов");
         for (boolean summer : new boolean[]{false, true}) {
             sweep(summer, count);
+            sameArtwork(summer);
             for (long seed : new long[]{Long.MIN_VALUE, Long.MAX_VALUE, -1, 1847}) {
                 for (int radius : new int[]{0, 2}) verify(new World(seed, summer), -12, 7, radius);
             }
@@ -37,6 +38,10 @@ public class Checks {
             verify(world, i % 7 - 3, i % 11 - 5, 0);
             CRC32 crc = new CRC32();
             for (char[] row : s.cells) crc.update(new String(row).getBytes(StandardCharsets.US_ASCII));
+            if (i == 0) {
+                long expected = summer ? 0x24af86aaL : 0x8b0af819L;
+                check(crc.getValue() == expected, "Сетка сида 0 изменилась относительно эталона");
+            }
             distinct.add(crc.getValue());
             ratios[i] = s.reachable * 1000 / (s.cells.length * s.cells.length);
             System.out.printf("%s %d %08x %s %s%n", summer ? "лето" : "офис", i,
@@ -85,13 +90,29 @@ public class Checks {
                 }
                 var end = path.get(path.size()-1);
                 check(ends.add(end), "Выходы совпали");
-                check(!world.summer() || grid[end.z()][end.x()] == 'd', "Нет крыльца");
+                int ex = end.x(), ez = end.z();
+                if (world.summer()) {
+                    check(grid[ez][ex] == 'd' && adjacent(grid, ex, ez, 'h'), "Нет крыльца у дома");
+                } else if (goal.name().equals("Вентиляция")) {
+                    check(adjacent(grid, ex, ez, '#'), "Лаз в стороне от стены");
+                } else {
+                    boolean across = true, down = true;
+                    for (int k = 1; k < SIZE - 1; k++) {
+                        across &= World.open(grid[ez][ex - ex % SIZE + k]);
+                        down &= World.open(grid[ez - ez % SIZE + k][ex]);
+                    }
+                    check(across || down, "Коридор прерван");
+                }
                 if (radius > 0) check(end.x()/SIZE != radius || end.z()/SIZE != radius, "Путь без стыков");
             }
             return s;
         } catch (RuntimeException | AssertionError e) {
             throw new AssertionError(world + " x=" + x + " z=" + z + " r=" + radius, e);
         }
+    }
+
+    private static boolean adjacent(char[][] grid, int x, int z, char c) {
+        return grid[z][x-1] == c || grid[z][x+1] == c || grid[z-1][x] == c || grid[z+1][x] == c;
     }
 
     private static void seam(char[][] grid, int x, int z, boolean vertical, boolean summer) {
@@ -102,14 +123,32 @@ public class Checks {
             check(before == after, "Разрыв границы");
             line.append(after);
         }
-        check(line.toString().replace("#", "").equals(summer ? "+===+" : "..."), "Ширина стыка");
-        check(line.indexOf(summer ? "+===+" : "...") >= 0, "Разрыв прохода");
+        String border = line.toString();
+        if (summer) {
+            check(border.matches("[#g]*[+]===[+][#g]*"),
+                    "Нарушена граница дороги");
+        } else {
+            check(border.contains("...") && border.matches("[#.]+"), "Разрыв основного прохода");
+        }
+    }
+
+    private static void sameArtwork(boolean summer) {
+        var world = new World(1847, summer);
+        var small = MapArt.render(world.window(0, 0, 0), world.seed(), summer, 0, 0);
+        var large = MapArt.render(world.window(1, -1, 1), world.seed(), summer, 1, -1);
+        // На краю изображения могут отсутствовать тени и свет из соседних участков.
+        int skip = 2 * MapArt.TILE;
+        int side = SIZE * MapArt.TILE;
+        for (int z = skip; z < side - skip; z++)
+            for (int x = skip; x < side - skip; x++)
+                check(small.getRGB(x, z) == large.getRGB(x, z + 2*side),
+                        "Рисунок участка зависит от положения окна");
     }
 
     private static void brokenMap() {
         char[][] grid = new World(1847, false).region(0, 0);
         grid[1][1] = '.';
-        grid[1][2] = grid[2][1] = '#';
+        grid[1][0] = grid[0][1] = grid[1][2] = grid[2][1] = '#';
         try {
             new Survey(grid, false);
             throw new AssertionError("Проверка пропустила изолированный пол");
