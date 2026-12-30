@@ -8,6 +8,9 @@ version = modVersion
 base.archivesName = "swai-backrooms-${minecraftVersion}-neoforge"
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
+// Планировка уровня общая с автономным просмотром, графика и пригород остаются там.
+sourceSets.main.java.srcDir rootProject.file('shared/src/main/java')
+
 neoForge {
     version = neoVersion
     runs {

@@ -2,10 +2,12 @@ package swai;
 
 import java.util.Arrays;
 import java.util.SplittableRandom;
-import static swai.World.SIZE;
 
 /** Перегородки между комнатами и длинные проходы уровня 0. */
-final class Lobby {
+public final class Lobby {
+    public static final int SIZE = RegionGenerator.SIZE;
+    private static final RegionGenerator GENERATOR = new RegionGenerator(
+            0L, 5, new RegionGenerator.Gaps('.', 2, 8, 5, 13), Lobby::build);
     private static final int END = SIZE - 1;
     private final char[][] cells;
     private final SplittableRandom random;
@@ -15,7 +17,13 @@ final class Lobby {
         this.random = random;
     }
 
-    static void build(char[][] cells, World.Edges edge, SplittableRandom random, SplittableRandom detail) {
+    /** Возвращает новый план [локальный Z][локальный X]. Координаты x и z заданы в участках. */
+    public static char[][] region(long seed, int x, int z) {
+        return GENERATOR.region(seed, x, z);
+    }
+
+    private static void build(char[][] cells, RegionGenerator.Edges edge,
+                              SplittableRandom random, SplittableRandom detail) {
         for (int z = 1; z < END; z++) Arrays.fill(cells[z], 1, END, '.');
         var lobby = new Lobby(cells, random);
         boolean vertical = random.nextBoolean();

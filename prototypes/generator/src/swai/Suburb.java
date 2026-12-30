@@ -44,7 +44,7 @@ final class Suburb {
         }
     }
 
-    static void build(char[][] grid, World.Edges e, SplittableRandom random, SplittableRandom detail) {
+    static void build(char[][] grid, RegionGenerator.Edges e, SplittableRandom random, SplittableRandom detail) {
         for (int z = 1; z < END; z++) Arrays.fill(grid[z], 1, END, 'g');
         int x = random.nextInt(16, 32), z = random.nextInt(16, 32);
         // Смещённые перекрёстки или кольцо вокруг центрального квартала.
