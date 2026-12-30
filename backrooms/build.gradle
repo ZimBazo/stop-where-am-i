@@ -11,14 +11,31 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 // Планировка уровня общая с автономным просмотром, графика и пригород остаются там.
 sourceSets.main.java.srcDir rootProject.file('shared/src/main/java')
 
+// Проверочный клиент работает в своём каталоге. Его код не входит в JAR.
+def smokeTest = providers.gradleProperty('smoke').isPresent()
+sourceSets.create('smoke') {
+    compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+}
+
 neoForge {
     version = neoVersion
     runs {
-        client { client() }
+        client {
+            client()
+            if (smokeTest) {
+                gameDirectory = layout.buildDirectory.dir('smoke')
+                systemProperty 'swai.smoke', 'true'
+                jvmArgument '-Xmx2G'
+                programArguments.addAll('--width', '1152', '--height', '648')
+            }
+        }
         server { server(); programArgument '--nogui' }
     }
     mods {
-        swai_backrooms { sourceSet sourceSets.main }
+        swai_backrooms {
+            sourceSet sourceSets.main
+            if (smokeTest) sourceSet sourceSets.smoke
+        }
     }
 }
 

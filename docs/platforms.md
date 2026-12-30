@@ -8,11 +8,11 @@
 | 1.20.1 | 17 | Forge | [Руководство Forge для 1.20.1](https://docs.minecraftforge.net/en/1.20.1/gettingstarted/) | Цель, нужна отдельная проверка Forge |
 | 1.20.1 | 17 | NeoForge | Историческая ветка [net.neoforged:forge](https://maven.neoforged.net/releases/net/neoforged/forge/maven-metadata.xml), в том числе 1.20.1-47.1.106 | Цель, нужна отдельная проверка NeoForge |
 | 1.21.1 | 21 | Fabric | [Fabric Meta для 1.21.1](https://meta.fabricmc.net/v2/versions/loader/1.21.1) содержит варианты загрузчика | Цель, не проверено в игре |
-| 1.21.1 | 21 | NeoForge | Ветка [net.neoforged:neoforge](https://maven.neoforged.net/releases/net/neoforged/neoforge/maven-metadata.xml) серии 21.1.x | Backrooms · 21.1.262 · собран каркас, без запуска в игре |
+| 1.21.1 | 21 | NeoForge | Ветка [net.neoforged:neoforge](https://maven.neoforged.net/releases/net/neoforged/neoforge/maven-metadata.xml) серии 21.1.x | Backrooms 0.1.0-alpha.1 · 21.1.262 · JAR и MRPACK собраны, [проверены вход и возврат](features/generation/testing.md) в одиночной игре через Gradle |
 
 Сведения о загрузчиках и Java сверены 30.12.2026. Номера приводятся как примеры доступных артефактов. Для первого модуля используются Gradle 9.2.1 и ModDevGradle 2.0.152. Версии указаны в [свойствах](../gradle.properties) и [сценарии сборки](../backrooms/build.gradle).
 
-[Автономный генератор](features/generation/testing.md) собран с `javac --release 17` и запущен на JDK 25 без Minecraft. Для испытаний самого мода нужна отдельная проверка.
+[Автономный генератор](features/generation/testing.md) собран с `javac --release 17` и запущен на JDK 25 без Minecraft. Испытание мода выполнено отдельно на macOS arm64 с Temurin 21.0.13. В клиенте разработки загружены классы и ресурсы проекта. Импорт в Modrinth App, выделенный сервер и совместная игра пока не проверены. Для Liminal Spaces сборок Minecraft ещё нет.
 
 ## Совместимость с модами на выживание
 
@@ -28,7 +28,7 @@
 
 ## Предложение по структуре
 
-Ассистент предложил один репозиторий с несколькими модулями Gradle. Сначала выделить общие правила, которые можно проверить вне Minecraft. Конкретный инструментарий сборки и структура каталогов остаются открытыми.
+Первый модуль [backrooms](../backrooms/build.gradle) включает исходники планировки из [shared](../shared/src/main/java/swai) в собственный JAR. Тот же код собирается отдельно для просмотра карт. Как делить модули при добавлении второго мода и загрузчиков, ещё предстоит выбрать.
 
 | Область | Возможная ответственность |
 |---|---|
