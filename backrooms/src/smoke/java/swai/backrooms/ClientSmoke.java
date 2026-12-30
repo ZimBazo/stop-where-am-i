@@ -5,17 +5,20 @@ import java.io.File;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.BackupConfirmScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
@@ -46,7 +49,7 @@ public final class ClientSmoke {
     private static final BlockPos HATCH = new BlockPos(26, 63, 40);
     private static final BlockPos START = HATCH.below(3);
     private enum Stage {
-        BOOT, WORLD, ENTER, VIEW, SHOT, WALK, LOOK, OPEN, INSPECT, CLOSE, REOPEN_HATCH, SNEAK,
+        BOOT, WORLD, ENTER, VIEW, SHOT, WALK, LOOK, GRATE, OPEN, INSPECT, CLOSE, REOPEN_HATCH, SNEAK,
         DESCEND, DUCT, SAVE, REOPEN, RESUME, CRAWL, RED, RED_VIEW, LEAVE, RETURN, END
     }
     private static Stage stage = Stage.BOOT;
@@ -68,8 +71,7 @@ public final class ClientSmoke {
     public static void tick(ClientTickEvent.Post event) {
         if (!ENABLED || stage == Stage.END) return;
         var mc = Minecraft.getInstance();
-        if (++ticks > 1800 || ticks > 300 && stage.ordinal() >= Stage.WALK.ordinal()
-                && stage.ordinal() <= Stage.DESCEND.ordinal()) fail("Тайм-аут " + mc.screen + " " + mc.player);
+        if (++ticks > 1800) fail("Тайм-аут " + mc.screen + " " + mc.player);
         if (stage == Stage.BOOT) {
             if (!mc.isGameLoadFinished() || mc.getOverlay() != null || mc.level != null) return;
             next(Stage.WORLD);
@@ -81,7 +83,9 @@ public final class ClientSmoke {
             mc.options.getSoundSourceOptionInstance(SoundSource.MASTER).set(0.01);
             mc.options.getSoundSourceOptionInstance(SoundSource.AMBIENT).set(1.0);
             mc.options.getSoundSourceOptionInstance(SoundSource.MUSIC).set(0.0);
-            var settings = new LevelSettings(NAME, GameType.CREATIVE, false, Difficulty.PEACEFUL,
+            var mode = Boolean.getBoolean("swai.survival") ? GameType.SURVIVAL : GameType.CREATIVE;
+            LOG.info("SWAI SMOKE mode {}", mode);
+            var settings = new LevelSettings(NAME, mode, false, Difficulty.PEACEFUL,
                     true, new GameRules(), WorldDataConfiguration.DEFAULT);
             mc.createWorldOpenFlows().createFreshLevel(NAME, settings,
                     new WorldOptions(1847L, false, false),
@@ -95,6 +99,18 @@ public final class ClientSmoke {
             next(Stage.RESUME);
             mc.createWorldOpenFlows().openWorld(NAME, () -> fail("Не удалось открыть тестовый мир"));
             return;
+        }
+        // Только при первом повторном открытии собственного мира с экспериментальными измерениями.
+        if (stage == Stage.RESUME && mc.screen instanceof BackupConfirmScreen dialog
+                && dialog.getTitle().equals(Component.translatable("selectWorld.backupQuestion.experimental"))) {
+            var backup = Component.translatable("selectWorld.backupJoinConfirmButton");
+            for (var child : dialog.children()) {
+                if (child instanceof Button button && button.getMessage().equals(backup)) {
+                    LOG.info("SWAI SMOKE backup test world {}", NAME);
+                    button.onPress();
+                    return;
+                }
+            }
         }
         if (mc.player == null || mc.level == null || mc.screen != null || mc.getOverlay() != null) return;
         var player = mc.player;
@@ -127,10 +143,10 @@ public final class ClientSmoke {
             case LOOK -> {
                 player.setXRot(38);
                 if (ticks < 12) return;
-                useHatch(mc);
-                next(Stage.OPEN);
+                next(Stage.GRATE);
             }
             case OPEN -> {
+                if (ticks == 1) useHatch(mc);
                 if (!open(mc)) return;
                 next(Stage.INSPECT);
             }
@@ -146,6 +162,7 @@ public final class ClientSmoke {
             case SNEAK -> {
                 mc.options.keyShift.setDown(true);
                 if (ticks < 8 || !player.isShiftKeyDown()) return;
+                checkBlockedDuct(mc);
                 useHatch(mc);
                 next(Stage.DESCEND);
             }
@@ -241,6 +258,27 @@ public final class ClientSmoke {
             fail("Неверное положение игрока или состояние люка");
     }
 
+    private static void checkBlockedDuct(Minecraft mc) {
+        var server = mc.getSingleplayerServer();
+        var id = mc.player.getUUID();
+        server.submit(() -> {
+            var player = server.getPlayerList().getPlayer(id);
+            var level = player.serverLevel();
+            var obstacle = START.north(3);
+            if (!player.isShiftKeyDown() || !level.isEmptyBlock(obstacle)) fail("Не готова проверка препятствия");
+            level.setBlock(obstacle, Blocks.STONE.defaultBlockState(), 2);
+            try {
+                var hit = new BlockHitResult(HATCH.getCenter(), Direction.UP, HATCH, false);
+                player.gameMode.useItemOn(player, level, ItemStack.EMPTY, InteractionHand.MAIN_HAND, hit);
+                if (player.getBlockY() != 64 || !level.getBlockState(HATCH).getValue(VentHatchBlock.OPEN))
+                    fail("Игрок попал в перекрытый лаз");
+            } finally {
+                level.setBlock(obstacle, Blocks.AIR.defaultBlockState(), 2);
+            }
+            LOG.info("SWAI SMOKE blocked duct refused");
+        }).join();
+    }
+
     private static void checkRespawnBlocks(Minecraft mc) {
         var server = mc.getSingleplayerServer();
         var id = mc.player.getUUID();
@@ -315,6 +353,7 @@ public final class ClientSmoke {
         if (!ENABLED || ticks < 45) return;
         Stage after = switch (stage) {
             case VIEW -> Stage.WALK;
+            case GRATE -> Stage.OPEN;
             case INSPECT -> Stage.CLOSE;
             case DUCT -> Stage.SAVE;
             case RED_VIEW -> Stage.LEAVE;

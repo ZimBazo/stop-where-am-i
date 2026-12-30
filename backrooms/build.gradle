@@ -25,6 +25,7 @@ neoForge {
             if (smokeTest) {
                 gameDirectory = layout.buildDirectory.dir('smoke')
                 systemProperty 'swai.smoke', 'true'
+                systemProperty 'swai.survival', (providers.gradleProperty('smoke').get() == 'survival').toString()
                 jvmArgument '-Xmx2G'
                 programArguments.addAll('--width', '1152', '--height', '648')
             }
