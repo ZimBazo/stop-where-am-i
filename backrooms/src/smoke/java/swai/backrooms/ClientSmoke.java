@@ -15,6 +15,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
@@ -34,6 +35,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import org.slf4j.Logger;
 import swai.Lobby;
+import swai.VentPlan;
 
 /** Только для -Psmoke. Создаёт собственный мир, никогда не выбирает существующий. */
 @EventBusSubscriber(modid = Backrooms.ID, value = Dist.CLIENT)
@@ -41,7 +43,12 @@ public final class ClientSmoke {
     private static final Logger LOG = LogUtils.getLogger();
     private static final String NAME = "swai-smoke-" + UUID.randomUUID();
     private static final boolean ENABLED = Boolean.getBoolean("swai.smoke");
-    private enum Stage { BOOT, WORLD, ENTER, VIEW, SHOT, SAVE, REOPEN, RESUME, RETURN, END }
+    private static final BlockPos HATCH = new BlockPos(26, 63, 40);
+    private static final BlockPos START = HATCH.below(3);
+    private enum Stage {
+        BOOT, WORLD, ENTER, VIEW, SHOT, WALK, LOOK, OPEN, INSPECT, CLOSE, REOPEN_HATCH, SNEAK,
+        DESCEND, DUCT, SAVE, REOPEN, RESUME, CRAWL, RED, RED_VIEW, LEAVE, RETURN, END
+    }
     private static Stage stage = Stage.BOOT;
     private static int ticks;
     private static BlockPos origin;
@@ -61,7 +68,8 @@ public final class ClientSmoke {
     public static void tick(ClientTickEvent.Post event) {
         if (!ENABLED || stage == Stage.END) return;
         var mc = Minecraft.getInstance();
-        if (++ticks > 2400) fail("Тайм-аут " + mc.screen);
+        if (++ticks > 1800 || ticks > 300 && stage.ordinal() >= Stage.WALK.ordinal()
+                && stage.ordinal() <= Stage.DESCEND.ordinal()) fail("Тайм-аут " + mc.screen + " " + mc.player);
         if (stage == Stage.BOOT) {
             if (!mc.isGameLoadFinished() || mc.getOverlay() != null || mc.level != null) return;
             next(Stage.WORLD);
@@ -70,7 +78,9 @@ public final class ClientSmoke {
             mc.options.hideGui = true;
             mc.options.renderDistance().set(5);
             mc.options.simulationDistance().set(5);
-            mc.options.getSoundSourceOptionInstance(SoundSource.MASTER).set(0.0);
+            mc.options.getSoundSourceOptionInstance(SoundSource.MASTER).set(0.01);
+            mc.options.getSoundSourceOptionInstance(SoundSource.AMBIENT).set(1.0);
+            mc.options.getSoundSourceOptionInstance(SoundSource.MUSIC).set(0.0);
             var settings = new LevelSettings(NAME, GameType.CREATIVE, false, Difficulty.PEACEFUL,
                     true, new GameRules(), WorldDataConfiguration.DEFAULT);
             mc.createWorldOpenFlows().createFreshLevel(NAME, settings,
@@ -102,28 +112,51 @@ public final class ClientSmoke {
                         || !mc.levelRenderer.isSectionCompiled(feet) || ticks < 40) return;
                 if (!checkChunks(mc.level)) return;
                 arrival = feet.immutable();
-                var floor = mc.level.getBlockState(feet.below());
-                var roof = mc.level.getBlockState(feet.above(3));
-                LOG.info("SWAI SMOKE feet {} floor {} ceiling {}", feet, floor, roof);
-                if (feet.getY() != 64 || !mc.level.isEmptyBlock(feet) || !mc.level.isEmptyBlock(feet.above())
-                        || !mc.level.isEmptyBlock(feet.above(2))
-                        || !(floor.is(LobbyBlocks.CARPET.get()) || floor.is(LobbyBlocks.DAMP_CARPET.get()))
-                        || !(roof.is(LobbyBlocks.CEILING_TILE.get()) || roof.is(LobbyBlocks.FLUORESCENT_LIGHT.get())
-                        || roof.is(LobbyBlocks.VENT.get()))) fail("Неверное строение комнаты");
-                int best = 0;
-                for (Direction face : Direction.Plane.HORIZONTAL) {
-                    int distance = 1;
-                    while (distance < 30 && mc.level.isEmptyBlock(feet.relative(face, distance).above())) distance++;
-                    if (distance > best) {
-                        best = distance;
-                        player.setYRot(face.toYRot() + 8);
-                    }
-                }
-                player.setXRot(-4);
+                if (!feet.equals(new BlockPos(26, 64, 24))) fail("Сместился вход " + feet);
+                checkHum();
+                checkRespawnBlocks(mc);
+                lookAlongHall(mc, feet);
                 next(Stage.VIEW);
             }
+            case WALK -> {
+                player.setYRot(0);
+                player.setXRot(5);
+                mc.options.keyUp.setDown(player.getZ() < 38.1);
+                if (player.getZ() >= 38.1) next(Stage.LOOK);
+            }
+            case LOOK -> {
+                player.setXRot(38);
+                if (ticks < 12) return;
+                useHatch(mc);
+                next(Stage.OPEN);
+            }
+            case OPEN -> {
+                if (!open(mc)) return;
+                next(Stage.INSPECT);
+            }
+            case CLOSE -> {
+                if (ticks == 1) useHatch(mc);
+                if (open(mc)) return;
+                useHatch(mc);
+                next(Stage.REOPEN_HATCH);
+            }
+            case REOPEN_HATCH -> {
+                if (open(mc)) next(Stage.SNEAK);
+            }
+            case SNEAK -> {
+                mc.options.keyShift.setDown(true);
+                if (ticks < 8 || !player.isShiftKeyDown()) return;
+                useHatch(mc);
+                next(Stage.DESCEND);
+            }
+            case DESCEND -> {
+                mc.options.keyShift.setDown(false);
+                if (feet.getY() != 60 || ticks < 15) return;
+                checkCrawl(mc);
+                next(Stage.DUCT);
+            }
             case SAVE -> {
-                checkRespawnBlocks(mc);
+                checkCrawl(mc);
                 next(Stage.REOPEN);
                 mc.level.disconnect();
                 mc.disconnect();
@@ -131,13 +164,36 @@ public final class ClientSmoke {
             }
             case RESUME -> {
                 if (!player.onGround() || player.tickCount < 20) return;
-                if (mc.level.dimension() != Backrooms.LEVEL_ZERO || !feet.equals(arrival))
-                    fail("После загрузки игрок оказался в " + mc.level.dimension() + " " + feet);
+                checkCrawl(mc);
+                next(Stage.CRAWL);
+            }
+            case CRAWL -> {
+                if (mc.level.dimension() == Backrooms.RED_ROOMS) {
+                    mc.options.keyUp.setDown(false);
+                    next(Stage.RED);
+                    return;
+                }
+                if (ticks > 300 || feet.getY() != 60 || player.getHealth() < player.getMaxHealth())
+                    fail("Не пройден лаз " + player.position() + " " + player.getPose());
+                mc.options.keyUp.setDown(true);
+            }
+            case RED -> {
+                if (!player.onGround() || !mc.levelRenderer.isSectionCompiled(feet) || ticks < 50) return;
+                if (!checkChunks(mc.level)) return;
+                if (feet.getY() != 64 || !mc.level.getBlockState(feet.below()).is(LobbyBlocks.RED_CARPET.get())
+                        || player.getPose() != Pose.STANDING) fail("Неверный выход " + feet);
+                LOG.info("SWAI SMOKE red rooms {}", feet);
+                checkHum();
+                lookAlongHall(mc, feet);
+                next(Stage.RED_VIEW);
+            }
+            case LEAVE -> {
                 next(Stage.RETURN);
                 player.connection.sendCommand("swai return");
             }
             case RETURN -> {
                 if (mc.level.dimension() != Level.OVERWORLD || !player.onGround() || ticks < 20) return;
+                if (LampHum.activeCount() != 0) fail("В обычном мире остался гул");
                 if (!feet.equals(origin)) fail("Возврат в " + feet + " вместо " + origin);
                 LOG.info("SWAI SMOKE PASS {}", feet);
                 next(Stage.END);
@@ -145,6 +201,44 @@ public final class ClientSmoke {
             }
             default -> {}
         }
+    }
+
+    private static void checkHum() {
+        LOG.info("SWAI SMOKE active lamps {}", LampHum.activeCount());
+        if (LampHum.activeCount() < 1 || LampHum.activeCount() > 2) fail("Неверное число источников звука");
+    }
+
+    private static void lookAlongHall(Minecraft mc, BlockPos feet) {
+        int best = 0;
+        for (Direction face : Direction.Plane.HORIZONTAL) {
+            int distance = 1;
+            while (distance < 30 && mc.level.isEmptyBlock(feet.relative(face, distance).above())) distance++;
+            if (distance > best) {
+                best = distance;
+                mc.player.setYRot(face.toYRot() + 8);
+            }
+        }
+        mc.player.setXRot(-4);
+    }
+
+    private static boolean open(Minecraft mc) {
+        return mc.level.getBlockState(HATCH).getValue(VentHatchBlock.OPEN);
+    }
+
+    private static void useHatch(Minecraft mc) {
+        var player = mc.player;
+        var hit = player.pick(4.5, 1, false);
+        if (!(hit instanceof BlockHitResult block) || !block.getBlockPos().equals(HATCH)
+                || !mc.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, block).consumesAction())
+            fail("Не удалось нажать на люк " + player.position() + " " + hit.getLocation());
+    }
+
+    private static void checkCrawl(Minecraft mc) {
+        var player = mc.player;
+        LOG.info("SWAI SMOKE duct {} {}", player.position(), player.getPose());
+        if (mc.level.dimension() != Backrooms.LEVEL_ZERO || !player.blockPosition().equals(START)
+                || player.getPose() != Pose.SWIMMING || player.getHealth() < player.getMaxHealth() || open(mc))
+            fail("Неверное положение игрока или состояние люка");
     }
 
     private static void checkRespawnBlocks(Minecraft mc) {
@@ -178,44 +272,64 @@ public final class ClientSmoke {
             }
         }
         var pos = new BlockPos.MutableBlockPos();
-        int lights = 0;
+        boolean red = level.dimension() == Backrooms.RED_ROOMS;
+        var base = red ? LobbyBlocks.RED_BASEBOARD : LobbyBlocks.BASEBOARD;
+        var lamp = red ? LobbyBlocks.RED_LIGHT : LobbyBlocks.FLUORESCENT_LIGHT;
+        int lights = 0, raised = 0;
         for (int rz = -1; rz <= 1; rz++) {
             for (int rx = -1; rx <= 1; rx++) {
                 char[][] cells = Lobby.region(1847L, rx, rz);
+                var vent = VentPlan.choose(1847L, rx, rz, cells);
                 for (int z = 0; z < Lobby.SIZE; z++) {
                     for (int x = 0; x < Lobby.SIZE; x++) {
                         int bx = rx * Lobby.SIZE + x, bz = rz * Lobby.SIZE + z;
                         if (bx < -16 || bz < -16 || bx >= 64 || bz >= 64) continue;
                         char cell = cells[z][x];
                         boolean wall = cell == '#' || cell == 'p';
-                        var floor = cell == 'w' ? LobbyBlocks.DAMP_CARPET : LobbyBlocks.CARPET;
-                        if (!level.getBlockState(pos.set(bx, 63, bz)).is(floor.get())
-                                || level.getBlockState(pos.setY(64)).is(LobbyBlocks.BASEBOARD.get()) != wall
+                        int distance = Math.abs(x - vent.x()) + Math.abs(z - vent.z());
+                        var floor = red ? LobbyBlocks.RED_CARPET.get()
+                                : distance == 0 ? LobbyBlocks.VENT_HATCH.get()
+                                : distance == 1 && !wall ? LobbyBlocks.SCORCHED_CARPET.get()
+                                : cell == 'w' ? LobbyBlocks.DAMP_CARPET.get() : LobbyBlocks.CARPET.get();
+                        boolean high = level.isEmptyBlock(pos.set(bx, 67, bz));
+                        if (high) raised++;
+                        if (!level.getBlockState(pos.set(bx, 63, bz)).is(floor)
+                                || level.getBlockState(pos.setY(64)).is(base.get()) != wall
                                 || level.isEmptyBlock(pos.setY(65)) == wall
                                 || level.isEmptyBlock(pos.setY(66)) == wall
-                                || level.getBlockState(pos.setY(67)).is(LobbyBlocks.FLUORESCENT_LIGHT.get()) != (cell == 'l'))
+                                || level.isEmptyBlock(pos.setY(68)) || !level.getBlockState(pos.setY(69)).is(Blocks.BEDROCK)
+                                || level.getBlockState(pos.setY(high ? 68 : 67)).is(lamp.get()) != (cell == 'l'))
                             fail("Расхождение с планом в " + pos);
                         if (cell == 'l') lights++;
                     }
                 }
             }
         }
-        LOG.info("SWAI SMOKE 25 chunks, 6400 columns, {} lights", lights);
+        if (raised == 0 || lights != 154) fail("Нет высоких секций или изменилось число ламп");
+        LOG.info("SWAI SMOKE 25 chunks, 6400 columns, {} lights, {} raised", lights, raised);
         return true;
     }
 
     @SubscribeEvent
     public static void frame(RenderFrameEvent.Post event) {
-        if (!ENABLED || stage != Stage.VIEW || ticks < 60) return;
+        if (!ENABLED || ticks < 45) return;
+        Stage after = switch (stage) {
+            case VIEW -> Stage.WALK;
+            case INSPECT -> Stage.CLOSE;
+            case DUCT -> Stage.SAVE;
+            case RED_VIEW -> Stage.LEAVE;
+            default -> null;
+        };
+        if (after == null) return;
         var mc = Minecraft.getInstance();
         if (mc.screen != null || mc.getOverlay() != null || mc.levelRenderer.countRenderedSections() < 1) return;
+        String filename = NAME + "-" + stage + ".png";
         next(Stage.SHOT);
-        String filename = NAME + ".png";
         Screenshot.grab(mc.gameDirectory, filename, mc.getMainRenderTarget(), result -> mc.execute(() -> {
             File png = new File(new File(mc.gameDirectory, "screenshots"), filename);
             if (!png.isFile() || png.length() == 0) fail(result.getString());
             LOG.info("SWAI SMOKE screenshot {}", png);
-            next(Stage.SAVE);
+            next(after);
         }));
     }
 }
