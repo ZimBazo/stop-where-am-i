@@ -58,6 +58,7 @@
 | Версии Minecraft, Java, загрузчики и варианты совместной разработки | [Платформы](docs/platforms.md) |
 | Цель и критерии эксперимента с генератором | [Прототип на Java](prototypes/generator/BRIEF.md) |
 | Как устроены карты двух локаций | [Генерация](docs/features/generation/design.md) · [Устройство](docs/features/generation/implementation.md) · [Проверки](docs/features/generation/testing.md) |
+| Как быстрее создавать разные уровни Backrooms и проверять атмосферу | [Предложение по движку и порядку опытов](docs/features/generation/level-engine.md) |
 | Канон, переходы, изоляция, варианты уровня 0 | [Backrooms](docs/backrooms.md) |
 | Настройки первого входа и сцена на уровне 0 | [Первое попадание в Закулисье](docs/features/entry/design.md) |
 | Кирка, метки, тайники и сохранность баз на уровне 0 | [Строительство в Закулисье](docs/features/building/design.md) |
