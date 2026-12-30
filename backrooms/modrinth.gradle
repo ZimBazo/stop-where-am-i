@@ -1,4 +1,5 @@
 import groovy.json.JsonOutput
+import java.util.zip.ZipFile
 
 // Собственный JAR поставляется внутри архива, файлы для скачивания не нужны.
 def indexJson = JsonOutput.prettyPrint(JsonOutput.toJson([
@@ -39,4 +40,32 @@ def pack = tasks.register('mrpack', Zip) {
 
 tasks.named('assemble') {
     dependsOn pack
+}
+
+def packFile = pack.flatMap { it.archiveFile }
+def verifyPack = tasks.register('verifyModrinthPack') {
+    group = 'verification'
+    description = 'Сверяет состав пакета с основной сборкой и исключает тестовый клиент.'
+    inputs.files(mainJar, packFile)
+    inputs.property 'expectedIndex', indexJson
+    doLast {
+        def jarFile = mainJar.get().asFile
+        def jarPath = "overrides/mods/${jarFile.name}".toString()
+        new ZipFile(packFile.get().asFile).withCloseable { zip ->
+            def files = zip.entries().findAll { !it.directory }*.name.sort()
+            assert files == ['modrinth.index.json', jarPath]
+            assert zip.getInputStream(zip.getEntry('modrinth.index.json')).getText('UTF-8') == indexJson
+            assert zip.getInputStream(zip.getEntry(jarPath)).bytes == jarFile.bytes
+        }
+        new ZipFile(jarFile).withCloseable { zip ->
+            assert !zip.entries().any { it.name.contains('ClientSmoke') }
+            assert zip.getEntry('META-INF/neoforge.mods.toml') != null
+            assert zip.getEntry('data/swai_backrooms/dimension/level_0.json') != null
+            assert zip.getEntry('swai/Lobby.class') != null
+        }
+    }
+}
+
+tasks.named('check') {
+    dependsOn verifyPack, 'compileSmokeJava'
 }
