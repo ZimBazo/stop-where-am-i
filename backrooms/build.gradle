@@ -32,3 +32,5 @@ processResources {
         expand modVersion: project.version
     }
 }
+
+apply from: 'modrinth.gradle'

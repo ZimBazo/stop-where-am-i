@@ -1,0 +1,42 @@
+import groovy.json.JsonOutput
+
+// Собственный JAR поставляется внутри архива, файлы для скачивания не нужны.
+def indexJson = JsonOutput.prettyPrint(JsonOutput.toJson([
+    formatVersion: 1,
+    game: 'minecraft',
+    versionId: modVersion,
+    name: 'SWAI Backrooms',
+    files: [],
+    dependencies: [
+        minecraft: minecraftVersion,
+        neoforge: neoVersion
+    ]
+])) + '\n'
+
+def indexFile = layout.buildDirectory.file('generated/modrinth/modrinth.index.json')
+def generateIndex = tasks.register('generateModrinthIndex') {
+    inputs.property 'indexJson', indexJson
+    outputs.file indexFile
+    doLast {
+        indexFile.get().asFile.setText(indexJson, 'UTF-8')
+    }
+}
+
+def mainJar = tasks.named('jar', Jar).flatMap { it.archiveFile }
+def pack = tasks.register('mrpack', Zip) {
+    group = 'build'
+    description = 'Собирает профиль Backrooms для импорта в Modrinth App.'
+    destinationDirectory = layout.buildDirectory.dir('distributions')
+    archiveExtension = 'mrpack'
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+
+    from(generateIndex)
+    from(mainJar) {
+        into 'overrides/mods'
+    }
+}
+
+tasks.named('assemble') {
+    dependsOn pack
+}
