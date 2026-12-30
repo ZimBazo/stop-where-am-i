@@ -20,5 +20,6 @@
   "block.swai_backrooms.red_carpet": "Красный ковролин",
   "block.swai_backrooms.red_ceiling": "Красная плита подвесного потолка",
   "block.swai_backrooms.red_light": "Светильник Красных комнат",
-  "commands.swai_backrooms.backrooms_only": "Вернуться этой командой можно только из Закулисья."
+  "commands.swai_backrooms.backrooms_only": "Вернуться этой командой можно только из Закулисья.",
+  "subtitles.swai_backrooms.lamp_hum": "Гудит светильник"
 }

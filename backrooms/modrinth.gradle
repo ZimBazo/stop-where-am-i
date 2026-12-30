@@ -61,6 +61,9 @@ def verifyPack = tasks.register('verifyModrinthPack') {
             assert !zip.entries().any { it.name.contains('ClientSmoke') }
             assert zip.getEntry('META-INF/neoforge.mods.toml') != null
             assert zip.getEntry('data/swai_backrooms/dimension/level_0.json') != null
+            assert zip.getEntry('data/swai_backrooms/dimension/level_0_1.json') != null
+            assert zip.getEntry('assets/swai_backrooms/sounds.json') != null
+            assert zip.getEntry('assets/swai_backrooms/sounds/lamp_hum.ogg') != null
             assert zip.getEntry('swai/Lobby.class') != null
         }
     }

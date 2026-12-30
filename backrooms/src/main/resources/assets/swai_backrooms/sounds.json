@@ -1,0 +1,8 @@
+{
+  "lamp_hum": {
+    "subtitle": "subtitles.swai_backrooms.lamp_hum",
+    "sounds": [
+      { "name": "swai_backrooms:lamp_hum", "attenuation_distance": 9 }
+    ]
+  }
+}

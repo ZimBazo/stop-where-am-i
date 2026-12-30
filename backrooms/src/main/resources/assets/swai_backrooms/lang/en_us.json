@@ -20,5 +20,6 @@
   "block.swai_backrooms.red_carpet": "Red Fitted Carpet",
   "block.swai_backrooms.red_ceiling": "Red Suspended Ceiling Tile",
   "block.swai_backrooms.red_light": "Red Rooms Light",
-  "commands.swai_backrooms.backrooms_only": "You can only use this command to return from the Backrooms."
+  "commands.swai_backrooms.backrooms_only": "You can only use this command to return from the Backrooms.",
+  "subtitles.swai_backrooms.lamp_hum": "Fluorescent light hums"
 }

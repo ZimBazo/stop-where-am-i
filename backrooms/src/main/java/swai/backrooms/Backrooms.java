@@ -25,6 +25,7 @@ public final class Backrooms {
 
     public Backrooms(IEventBus bus) {
         LobbyBlocks.register(bus);
+        LobbySounds.register(bus);
         DeferredRegister<MapCodec<? extends ChunkGenerator>> generators =
                 DeferredRegister.create(Registries.CHUNK_GENERATOR, ID);
         generators.register("level_0", () -> LevelZeroGenerator.CODEC);
