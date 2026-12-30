@@ -3,7 +3,8 @@
   "id": "office-views",
   "title": "Сравнить одну развилку на 0 и 0.1 с одинакового ракурса",
   "priority": 10,
-  "status": "READY",
+  "status": "DONE",
+  "evidence": "docs/features/generation/testing.md",
   "depends_on": ["vent-coop"],
   "sources": {"0": 1432341, "0.1": 1432958},
   "routes": [

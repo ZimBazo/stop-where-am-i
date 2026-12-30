@@ -5,9 +5,11 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
+import java.util.BitSet;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import java.util.zip.ZipFile;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.components.Button;
@@ -36,11 +38,13 @@ import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.client.event.ViewportEvent;
 import org.slf4j.Logger;
 import swai.Lobby;
 import swai.VentPlan;
@@ -51,16 +55,23 @@ public final class ClientSmoke {
     private static final Logger LOG = LogUtils.getLogger();
     private static final String NAME = "swai-smoke-" + UUID.randomUUID();
     private static final boolean ENABLED = Boolean.getBoolean("swai.smoke");
+    private static final boolean VIEWS = Boolean.getBoolean("swai.views");
+    private static final int FORK_YAW = -36, FORK_PITCH = -3;
+    private static final String FORK_ANGLES = " " + FORK_YAW + " " + FORK_PITCH;
     private static final BlockPos HATCH = new BlockPos(26, 63, 40);
     private static final BlockPos START = HATCH.below(3);
     private enum Stage {
-        BOOT, WORLD, ENTER, VIEW, SHOT, WALK, LOOK, GRATE, OPEN, INSPECT, CLOSE, REOPEN_HATCH, SNEAK,
-        DESCEND, DUCT, SAVE, REOPEN, RESUME, CRAWL, RED, RED_VIEW, LEAVE, RETURN, END
+        BOOT, WORLD, ORIENT, ENTER, VIEW, SHOT, WALK, LOOK, GRATE, OPEN, INSPECT, CLOSE, REOPEN_HATCH, SNEAK,
+        DESCEND, DUCT, SAVE, REOPEN, RESUME, CRAWL, RED, RETRACE, RED_VIEW, LEAVE, RETURN, END
     }
     private static Stage stage = Stage.BOOT;
     private static int ticks;
     private static BlockPos origin;
     private static BlockPos arrival;
+    private record View(Vec3 eye, float yaw, float pitch, double fov, int width, int height) {}
+    private static View firstView;
+    private static double worldFov;
+    private static BitSet firstCeiling;
 
     private static void next(Stage value) {
         LOG.info("SWAI SMOKE {}", value);
@@ -117,6 +128,11 @@ public final class ClientSmoke {
             mc.options.pauseOnLostFocus = false;
             mc.options.tutorialStep = TutorialSteps.NONE;
             mc.options.hideGui = true;
+            if (VIEWS) {
+                mc.options.setCameraType(CameraType.FIRST_PERSON);
+                mc.options.fov().set(70);
+                mc.options.bobView().set(false);
+            }
             mc.options.renderDistance().set(5);
             mc.options.simulationDistance().set(5);
             mc.options.getSoundSourceOptionInstance(SoundSource.MASTER).set(0.01);
@@ -166,6 +182,17 @@ public final class ClientSmoke {
                 if (!player.onGround() || player.tickCount < 20) return;
                 origin = feet.immutable();
                 LOG.info("SWAI SMOKE origin {}", origin);
+                if (VIEWS) {
+                    // Как в памятке для прогулки. В чате останутся только координаты обычного мира.
+                    player.connection.sendCommand("tp @s ~ ~ ~" + FORK_ANGLES);
+                    next(Stage.ORIENT);
+                    return;
+                }
+                next(Stage.ENTER);
+                player.connection.sendCommand("swai enter");
+            }
+            case ORIENT -> {
+                if (player.getYRot() != FORK_YAW || player.getXRot() != FORK_PITCH) return;
                 next(Stage.ENTER);
                 player.connection.sendCommand("swai enter");
             }
@@ -177,7 +204,7 @@ public final class ClientSmoke {
                 if (!feet.equals(new BlockPos(26, 64, 24))) fail("Сместился вход " + feet);
                 checkHum();
                 checkRespawnBlocks(mc);
-                lookAlongHall(mc, feet);
+                if (!VIEWS) lookAlongHall(mc, feet);
                 next(Stage.VIEW);
             }
             case WALK -> {
@@ -248,7 +275,24 @@ public final class ClientSmoke {
                         || player.getPose() != Pose.STANDING) fail("Неверный выход " + feet);
                 LOG.info("SWAI SMOKE red rooms {}", feet);
                 checkHum();
-                lookAlongHall(mc, feet);
+                if (VIEWS) {
+                    next(Stage.RETRACE);
+                } else {
+                    lookAlongHall(mc, feet);
+                    next(Stage.RED_VIEW);
+                }
+            }
+            case RETRACE -> {
+                // Возвращаемся к той же развилке пешком, затем выравниваем камеру внутри блока.
+                player.setYRot(180);
+                player.setXRot(0);
+                boolean walk = player.getZ() > arrival.getZ() + 0.85;
+                mc.options.keyUp.setDown(walk);
+                if (walk || player.getDeltaMovement().horizontalDistanceSqr() > 1.0e-6) return;
+                if (!feet.equals(arrival)) fail("Не дошли до развилки " + feet);
+                LOG.info("SWAI SMOKE reached fork {}", player.position());
+                var center = arrival.getBottomCenter();
+                player.connection.sendCommand("tp @s " + center.x + " " + center.y + " " + center.z + FORK_ANGLES);
                 next(Stage.RED_VIEW);
             }
             case LEAVE -> {
@@ -360,7 +404,8 @@ public final class ClientSmoke {
         boolean red = level.dimension() == Backrooms.RED_ROOMS;
         var base = red ? LobbyBlocks.RED_BASEBOARD : LobbyBlocks.BASEBOARD;
         var lamp = red ? LobbyBlocks.RED_LIGHT : LobbyBlocks.FLUORESCENT_LIGHT;
-        int lights = 0, raised = 0;
+        int lights = 0;
+        var ceiling = new BitSet(6400);
         for (int rz = -1; rz <= 1; rz++) {
             for (int rx = -1; rx <= 1; rx++) {
                 char[][] cells = Lobby.region(1847L, rx, rz);
@@ -377,7 +422,7 @@ public final class ClientSmoke {
                                 : distance == 1 && !wall ? LobbyBlocks.SCORCHED_CARPET.get()
                                 : cell == 'w' ? LobbyBlocks.DAMP_CARPET.get() : LobbyBlocks.CARPET.get();
                         boolean high = level.isEmptyBlock(pos.set(bx, 67, bz));
-                        if (high) raised++;
+                        ceiling.set((bz + 16) * 80 + bx + 16, high);
                         if (!level.getBlockState(pos.set(bx, 63, bz)).is(floor)
                                 || level.getBlockState(pos.setY(64)).is(base.get()) != wall
                                 || level.isEmptyBlock(pos.setY(65)) == wall
@@ -390,9 +435,32 @@ public final class ClientSmoke {
                 }
             }
         }
+        int raised = ceiling.cardinality();
         if (raised == 0 || lights != 154) fail("Нет высоких секций или изменилось число ламп");
+        if (VIEWS) {
+            if (!red) firstCeiling = ceiling;
+            else if (!ceiling.equals(firstCeiling)) fail("Не совпали высоты потолка на 0 и 0.1");
+        }
         LOG.info("SWAI SMOKE 25 chunks, 6400 columns, {} lights, {} raised", lights, raised);
         return true;
+    }
+
+    @SubscribeEvent
+    public static void fov(ViewportEvent.ComputeFov event) {
+        // Не подменять поле зрения мира отдельным значением для отрисовки рук.
+        if (ENABLED && VIEWS && event.usedConfiguredFov()) worldFov = event.getFOV();
+    }
+
+    private static void compareView(Minecraft mc) {
+        var camera = mc.gameRenderer.getMainCamera();
+        var target = mc.getMainRenderTarget();
+        var view = new View(camera.getPosition(), camera.getYRot(), camera.getXRot(), worldFov,
+                target.width, target.height);
+        LOG.info("SWAI SMOKE camera {} {}", stage, view);
+        if (!mc.player.blockPosition().equals(arrival) || view.yaw() != FORK_YAW || view.pitch() != FORK_PITCH
+                || view.fov() != 70) fail("Сместился ракурс " + view);
+        if (stage == Stage.VIEW) firstView = view;
+        else if (!view.equals(firstView)) fail("Камера на 0.1 отличается от " + firstView);
     }
 
     @SubscribeEvent
@@ -409,6 +477,7 @@ public final class ClientSmoke {
         if (after == null) return;
         var mc = Minecraft.getInstance();
         if (mc.screen != null || mc.getOverlay() != null || mc.levelRenderer.countRenderedSections() < 1) return;
+        if (VIEWS && (stage == Stage.VIEW || stage == Stage.RED_VIEW)) compareView(mc);
         String filename = NAME + "-" + stage + ".png";
         next(Stage.SHOT);
         Screenshot.grab(mc.gameDirectory, filename, mc.getMainRenderTarget(), result -> mc.execute(() -> {
