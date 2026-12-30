@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "swai_backrooms:block/duct",
+    "grate": "swai_backrooms:block/vent_hatch"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0],
+      "to": [16, 16, 16],
+      "faces": {
+        "down": { "texture": "#particle", "cullface": "down" },
+        "north": { "texture": "#particle", "cullface": "north" },
+        "south": { "texture": "#particle", "cullface": "south" },
+        "west": { "texture": "#particle", "cullface": "west" },
+        "east": { "texture": "#particle", "cullface": "east" }
+      }
+    },
+    {
+      "from": [0, 0, 0],
+      "to": [16, 16, 16],
+      "faces": {
+        "up": {
+          "texture": "#grate",
+          "cullface": "up",
+          "neoforge_data": { "block_light": 11, "ambient_occlusion": false }
+        }
+      },
+      "shade": false
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "open=false": {
+      "model": "swai_backrooms:block/vent_hatch"
+    },
+    "open=true": {
+      "model": "swai_backrooms:block/vent_hatch_open"
+    }
+  }
+}

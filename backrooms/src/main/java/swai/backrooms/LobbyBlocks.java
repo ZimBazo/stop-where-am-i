@@ -32,6 +32,12 @@ final class LobbyBlocks {
             Properties.of().mapColor(MapColor.TERRACOTTA_RED).strength(0.5F).sound(SoundType.CALCITE));
     static final DeferredBlock<Block> RED_LIGHT = block("red_light",
             Properties.of().mapColor(MapColor.COLOR_ORANGE).strength(0.4F).sound(SoundType.GLASS).lightLevel(state -> 14));
+    static final DeferredBlock<Block> DUCT = block("duct",
+            Properties.of().mapColor(MapColor.METAL).strength(2.0F).sound(SoundType.METAL));
+    static final DeferredBlock<Block> SCORCHED_CARPET = block("scorched_carpet", carpet(MapColor.COLOR_BROWN));
+    static final DeferredBlock<VentHatchBlock> VENT_HATCH = BLOCKS.registerBlock("vent_hatch", VentHatchBlock::new,
+            Properties.of().mapColor(MapColor.METAL).strength(2.0F).sound(SoundType.METAL).noOcclusion()
+                    .lightLevel(state -> state.getValue(VentHatchBlock.OPEN) ? 10 : 6));
 
     private static Properties wall() {
         return Properties.of().mapColor(MapColor.COLOR_YELLOW).strength(1.5F).sound(SoundType.WOOD);
@@ -48,6 +54,7 @@ final class LobbyBlocks {
     }
 
     static void register(IEventBus bus) {
+        ITEMS.registerSimpleBlockItem(VENT_HATCH);
         BLOCKS.register(bus);
         ITEMS.register(bus);
         bus.addListener(LobbyBlocks::addToTab);

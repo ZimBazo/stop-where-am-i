@@ -1,0 +1,82 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "swai_backrooms:block/duct",
+    "rim": "swai_backrooms:block/vent_hatch",
+    "lid": "swai_backrooms:block/vent_lid",
+    "liner": "swai_backrooms:block/vent_liner",
+    "depth": "swai_backrooms:block/vent_depth"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0],
+      "to": [16, 16, 2],
+      "faces": {
+        "up": { "texture": "#rim", "cullface": "up" },
+        "down": { "texture": "#particle", "cullface": "down" },
+        "north": { "texture": "#particle", "cullface": "north" },
+        "south": {
+          "texture": "#lid",
+          "neoforge_data": { "block_light": 6, "ambient_occlusion": false },
+          "uv": [0, 0, 16, 16]
+        },
+        "west": { "texture": "#particle", "cullface": "west" },
+        "east": { "texture": "#particle", "cullface": "east" }
+      }
+    },
+    {
+      "from": [0, 0, 14],
+      "to": [16, 16, 16],
+      "faces": {
+        "up": { "texture": "#rim", "cullface": "up" },
+        "down": { "texture": "#particle", "cullface": "down" },
+        "south": { "texture": "#particle", "cullface": "south" },
+        "north": {
+          "texture": "#liner",
+          "neoforge_data": { "block_light": 8, "ambient_occlusion": false }
+        },
+        "west": { "texture": "#particle", "cullface": "west" },
+        "east": { "texture": "#particle", "cullface": "east" }
+      }
+    },
+    {
+      "from": [0, 0, 2],
+      "to": [2, 16, 14],
+      "faces": {
+        "up": { "texture": "#rim", "cullface": "up" },
+        "down": { "texture": "#particle", "cullface": "down" },
+        "west": { "texture": "#particle", "cullface": "west" },
+        "east": {
+          "texture": "#liner",
+          "neoforge_data": { "block_light": 8, "ambient_occlusion": false }
+        }
+      }
+    },
+    {
+      "from": [14, 0, 2],
+      "to": [16, 16, 14],
+      "faces": {
+        "up": { "texture": "#rim", "cullface": "up" },
+        "down": { "texture": "#particle", "cullface": "down" },
+        "east": { "texture": "#particle", "cullface": "east" },
+        "west": {
+          "texture": "#liner",
+          "neoforge_data": { "block_light": 8, "ambient_occlusion": false }
+        }
+      }
+    },
+    {
+      "from": [2, 0, 2],
+      "to": [14, 1, 14],
+      "faces": {
+        "up": {
+          "texture": "#depth",
+          "neoforge_data": { "block_light": 14, "ambient_occlusion": false },
+          "uv": [0, 0, 16, 16]
+        },
+        "down": { "texture": "#particle", "cullface": "down" }
+      },
+      "shade": false
+    }
+  ]
+}

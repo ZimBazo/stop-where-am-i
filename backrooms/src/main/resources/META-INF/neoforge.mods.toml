@@ -7,7 +7,7 @@ modId="swai_backrooms"
 version="${modVersion}"
 displayName="Stop, Where Am I? — Backrooms"
 authors="ZimBazo"
-description='''Исследование Закулисья. Первая сборка уровня 0.'''
+description='''Исследование Закулисья. Найдите вентиляцию на уровне 0 и пройдите в Красные комнаты.'''
 
 [[dependencies.swai_backrooms]]
 modId="neoforge"

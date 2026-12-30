@@ -1,0 +1,22 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "swai_backrooms:block/scorched_carpet",
+        "y": 0
+      },
+      {
+        "model": "swai_backrooms:block/scorched_carpet",
+        "y": 90
+      },
+      {
+        "model": "swai_backrooms:block/scorched_carpet",
+        "y": 180
+      },
+      {
+        "model": "swai_backrooms:block/scorched_carpet",
+        "y": 270
+      }
+    ]
+  }
+}

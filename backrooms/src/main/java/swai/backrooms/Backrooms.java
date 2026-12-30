@@ -32,5 +32,6 @@ public final class Backrooms {
         generators.register(bus);
         NeoForge.EVENT_BUS.addListener(Travel::register);
         NeoForge.EVENT_BUS.addListener(Travel::preventSpawnExplosion);
+        NeoForge.EVENT_BUS.addListener(VentHatchBlock::checkExit);
     }
 }

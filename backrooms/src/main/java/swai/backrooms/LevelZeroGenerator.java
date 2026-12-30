@@ -29,6 +29,7 @@ import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.blending.Blender;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
 import swai.Lobby;
+import swai.VentPlan;
 
 /** Один участок плана занимает ровно 3 × 3 чанка. Соседние чанки загружать не нужно. */
 final class LevelZeroGenerator extends ChunkGenerator {
@@ -37,7 +38,8 @@ final class LevelZeroGenerator extends ChunkGenerator {
                     Codec.BOOL.optionalFieldOf("red_rooms", false).forGetter(g -> g.red))
                     .apply(builder, LevelZeroGenerator::new));
     static final int WALK_Y = 64;
-    private static final int BOTTOM = WALK_Y - 2;
+    static final int DUCT_Y = WALK_Y - 4;
+    private static final int BOTTOM = DUCT_Y - 2;
     private static final int ROOF = WALK_Y + 5;
     private final Holder<Biome> biome;
     private final boolean red;
@@ -61,7 +63,7 @@ final class LevelZeroGenerator extends ChunkGenerator {
         return ChunkGeneratorStructureState.createForFlat(random, seed, biomeSource, Stream.empty());
     }
 
-    private record Plan(char[][] cells, int highX, int highZ, boolean wide) {
+    private record Plan(char[][] cells, int highX, int highZ, boolean wide, VentPlan vent) {
         // Вытянутая высокая секция с двумя низкими перемычками даёт ориентир в коридорах.
         boolean raised(int x, int z) {
             int along = Math.abs(wide ? x - highX : z - highZ);
@@ -73,8 +75,10 @@ final class LevelZeroGenerator extends ChunkGenerator {
     private Plan plan(int x, int z) {
         int rx = Math.floorDiv(x, Lobby.SIZE), rz = Math.floorDiv(z, Lobby.SIZE);
         long profile = Lobby.finish(seed, rx, rz);
-        return new Plan(Lobby.region(seed, rx, rz), 16 + (int) (profile & 15),
-                16 + (int) ((profile >>> 4) & 15), (profile & 256) != 0);
+        char[][] cells = Lobby.region(seed, rx, rz);
+        return new Plan(cells, 16 + (int) (profile & 15),
+                16 + (int) ((profile >>> 4) & 15), (profile & 256) != 0,
+                red ? null : VentPlan.choose(seed, rx, rz, cells));
     }
 
     private BlockState[] column(Plan plan, int x, int z) {
@@ -93,7 +97,9 @@ final class LevelZeroGenerator extends ChunkGenerator {
         Block carpet = red ? LobbyBlocks.RED_CARPET.get()
                 : cell == 'w' ? LobbyBlocks.DAMP_CARPET.get() : LobbyBlocks.CARPET.get();
         Block upper = solid ? wall : Blocks.AIR;
-        return new BlockState[] {
+        var air = Blocks.AIR.defaultBlockState();
+        BlockState[] blocks = {
+            air, air, air, air,
             Blocks.BEDROCK.defaultBlockState(),
             carpet.defaultBlockState(),
             (solid ? base : Blocks.AIR).defaultBlockState(),
@@ -103,6 +109,27 @@ final class LevelZeroGenerator extends ChunkGenerator {
             (raised ? ceiling : tile).defaultBlockState(),
             Blocks.BEDROCK.defaultBlockState()
         };
+        if (plan.vent != null) addDuct(blocks, plan.vent, lx, lz, solid);
+        return blocks;
+    }
+
+    private static void addDuct(BlockState[] blocks, VentPlan vent, int x, int z, boolean solid) {
+        int dx = x - vent.x(), dz = z - vent.z();
+        int distance = Math.abs(dx) + Math.abs(dz);
+        if (distance == 0) blocks[WALK_Y - 1 - BOTTOM] = LobbyBlocks.VENT_HATCH.get().defaultBlockState();
+        if (distance == 1 && !solid) blocks[WALK_Y - 1 - BOTTOM] = LobbyBlocks.SCORCHED_CARPET.get().defaultBlockState();
+
+        int along = dx * vent.dx() + dz * vent.dz();
+        int across = Math.abs(dx * vent.dz() - dz * vent.dx());
+        if (across > 1 || along < -1 || along > vent.length() + 1) return;
+        // Стальной короб под сплошным перекрытием. Боковые стенки и оба торца замкнуты.
+        var metal = LobbyBlocks.DUCT.get().defaultBlockState();
+        boolean end = along == vent.length();
+        boolean inside = across == 0 && along >= 0 && along <= vent.length();
+        blocks[0] = Blocks.BEDROCK.defaultBlockState();
+        blocks[1] = inside && end ? LobbyBlocks.RED_CARPET.get().defaultBlockState() : metal;
+        if (!inside) blocks[2] = along >= vent.length() - 1 ? LobbyBlocks.RED_WALLPAPER.get().defaultBlockState() : metal;
+        blocks[3] = inside && (end || along == 0) ? LobbyBlocks.RED_LIGHT.get().defaultBlockState() : metal;
     }
 
     @Override

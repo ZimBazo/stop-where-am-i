@@ -21,5 +21,12 @@
   "block.swai_backrooms.red_ceiling": "Красная плита подвесного потолка",
   "block.swai_backrooms.red_light": "Светильник Красных комнат",
   "commands.swai_backrooms.backrooms_only": "Вернуться этой командой можно только из Закулисья.",
-  "subtitles.swai_backrooms.lamp_hum": "Гудит светильник"
+  "subtitles.swai_backrooms.lamp_hum": "Гудит светильник",
+  "block.swai_backrooms.duct": "Стальной воздуховод",
+  "block.swai_backrooms.scorched_carpet": "Подпалённый ковролин",
+  "block.swai_backrooms.vent_hatch": "Вентиляционный люк",
+  "vent.swai_backrooms.inspect": "Чтобы спуститься, освободи обе руки, присядь и нажми ещё раз.",
+  "vent.swai_backrooms.blocked": "Лаз занят или перекрыт.",
+  "vent.swai_backrooms.red": "Уровень 0.1 — Красные комнаты",
+  "vent.swai_backrooms.no_exit": "Путь закрыт. Для возврата введи /swai return."
 }

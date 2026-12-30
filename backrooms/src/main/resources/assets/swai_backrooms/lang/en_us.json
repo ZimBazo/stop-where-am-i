@@ -21,5 +21,12 @@
   "block.swai_backrooms.red_ceiling": "Red Suspended Ceiling Tile",
   "block.swai_backrooms.red_light": "Red Rooms Light",
   "commands.swai_backrooms.backrooms_only": "You can only use this command to return from the Backrooms.",
-  "subtitles.swai_backrooms.lamp_hum": "Fluorescent light hums"
+  "subtitles.swai_backrooms.lamp_hum": "Fluorescent light hums",
+  "block.swai_backrooms.duct": "Steel Duct",
+  "block.swai_backrooms.scorched_carpet": "Scorched Fitted Carpet",
+  "block.swai_backrooms.vent_hatch": "Vent Hatch",
+  "vent.swai_backrooms.inspect": "Empty both hands, sneak and use again to climb down.",
+  "vent.swai_backrooms.blocked": "The duct is occupied or blocked.",
+  "vent.swai_backrooms.red": "Level 0.1 — The Red Rooms",
+  "vent.swai_backrooms.no_exit": "The path is blocked. Use /swai return to go back."
 }
