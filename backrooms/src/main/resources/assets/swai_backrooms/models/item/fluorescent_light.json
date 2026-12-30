@@ -1,0 +1,6 @@
+{
+  "parent": "swai_backrooms:block/fluorescent_light",
+  "textures": {
+    "top": "swai_backrooms:block/fluorescent_light"
+  }
+}

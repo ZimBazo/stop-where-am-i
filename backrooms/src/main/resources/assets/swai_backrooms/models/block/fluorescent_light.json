@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "side": "swai_backrooms:block/light_housing",
+    "top": "swai_backrooms:block/light_housing",
+    "bottom": "swai_backrooms:block/fluorescent_light"
+  }
+}
