@@ -1,6 +1,6 @@
 # Совместимость и варианты разработки
 
-Автор выбрал пять сочетаний версии и загрузчика для каждого мода в [D-005 и D-007](decisions.md). Игрок выбирает один загрузчик для своей установки Minecraft. В таблице указаны цели разработки. Сборок пока нет.
+Автор выбрал пять сочетаний версии и загрузчика для каждого мода в [D-005 и D-007](decisions.md). Игрок выбирает один загрузчик для своей установки Minecraft. По [D-018](decisions.md) первым выбран NeoForge для Backrooms 1.21.1.
 
 | Minecraft Java Edition | JDK | Загрузчик | Сведения о доступности | Статус модов |
 |---|---|---|---|---|
@@ -8,11 +8,11 @@
 | 1.20.1 | 17 | Forge | [Руководство Forge для 1.20.1](https://docs.minecraftforge.net/en/1.20.1/gettingstarted/) | Цель, нужна отдельная проверка Forge |
 | 1.20.1 | 17 | NeoForge | Историческая ветка [net.neoforged:forge](https://maven.neoforged.net/releases/net/neoforged/forge/maven-metadata.xml), в том числе 1.20.1-47.1.106 | Цель, нужна отдельная проверка NeoForge |
 | 1.21.1 | 21 | Fabric | [Fabric Meta для 1.21.1](https://meta.fabricmc.net/v2/versions/loader/1.21.1) содержит варианты загрузчика | Цель, не проверено в игре |
-| 1.21.1 | 21 | NeoForge | Ветка [net.neoforged:neoforge](https://maven.neoforged.net/releases/net/neoforged/neoforge/maven-metadata.xml) серии 21.1.x | Цель, не проверено в игре |
+| 1.21.1 | 21 | NeoForge | Ветка [net.neoforged:neoforge](https://maven.neoforged.net/releases/net/neoforged/neoforge/maven-metadata.xml) серии 21.1.x | Backrooms · 21.1.262 · собран каркас, без запуска в игре |
 
-Сведения о загрузчиках и Java сверены 30.12.2026. Номера приводятся как примеры доступных артефактов. Конкретные зависимости проекта не зафиксированы.
+Сведения о загрузчиках и Java сверены 30.12.2026. Номера приводятся как примеры доступных артефактов. Для первого модуля используются Gradle 9.2.1 и ModDevGradle 2.0.152. Версии указаны в [свойствах](../gradle.properties) и [сценарии сборки](../backrooms/build.gradle).
 
-[Автономный генератор](features/generation/testing.md) собран с `javac --release 17` и запущен на JDK 25 без Minecraft. Статусы пяти окружений из таблицы остаются прежними.
+[Автономный генератор](features/generation/testing.md) собран с `javac --release 17` и запущен на JDK 25 без Minecraft. Для испытаний самого мода нужна отдельная проверка.
 
 ## Совместимость с модами на выживание
 

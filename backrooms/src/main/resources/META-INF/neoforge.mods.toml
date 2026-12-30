@@ -1,0 +1,24 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="swai_backrooms"
+version="${modVersion}"
+displayName="Stop, Where Am I? — Backrooms"
+authors="ZimBazo"
+description='''Исследование Закулисья. Первая сборка уровня 0.'''
+
+[[dependencies.swai_backrooms]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.262,21.2)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.swai_backrooms]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1]"
+ordering="NONE"
+side="BOTH"
