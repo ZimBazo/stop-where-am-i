@@ -3,7 +3,8 @@
   "id": "office-plan",
   "title": "Свести расчёт офиса и лаза для генерации и проверки спуска в одном месте",
   "priority": 10,
-  "status": "READY",
+  "status": "DONE",
+  "evidence": "docs/features/generation/testing.md",
   "depends_on": ["vent-review"],
   "sources": {"0": 1432341, "0.1": 1432958},
   "routes": [

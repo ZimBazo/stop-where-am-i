@@ -30,6 +30,7 @@ final class VentChecks {
         char[][] cells = Lobby.region(seed, rx, rz);
         var plan = VentPlan.choose(seed, rx, rz, cells);
         String context = "сид " + seed + ", участок (" + rx + ", " + rz + "), " + plan;
+        verifyOffice(seed, rx, rz, cells, plan, context);
         char[][] copy = Lobby.region(seed, rx, rz);
         if (!Arrays.deepEquals(cells, copy) || !plan.equals(VentPlan.choose(seed, rx, rz, copy))) {
             throw new AssertionError("Изменился план или выбор лаза, " + context);
@@ -58,5 +59,35 @@ final class VentChecks {
         }
         System.out.printf("лаз %d %d %d %s%n", seed, rx, rz, plan);
         return plan;
+    }
+
+    // Сверяем мировые координаты с локальным расчётом альфы 2, включая участки левее нуля.
+    private static void verifyOffice(long seed, int rx, int rz, char[][] cells, VentPlan local, String context) {
+        int left = rx * SIZE, top = rz * SIZE;
+        var expected = new VentPlan(left + local.x(), top + local.z(), local.dx(), local.dz(), local.length());
+        var office = OfficePlan.at(seed, left, top, true);
+        var red = OfficePlan.at(seed, left + SIZE - 1, top + SIZE - 1, false);
+        int endX = expected.x() + expected.dx() * expected.length();
+        int endZ = expected.z() + expected.dz() * expected.length();
+        if (!expected.equals(office.vent()) || red.vent() != null
+                || !expected.equals(OfficePlan.at(seed, expected.x(), expected.z(), true).vent())
+                || !expected.equals(OfficePlan.at(seed, endX, endZ, true).vent())) {
+            throw new AssertionError("Лаз при генерации, спуске и выходе не совпал, " + context);
+        }
+        long profile = Lobby.finish(seed, rx, rz);
+        boolean wide = (profile & 256) != 0;
+        for (int z = 0; z < SIZE; z++) {
+            for (int x = 0; x < SIZE; x++) {
+                int dx = Math.abs(x - 16 - (int) (profile & 15));
+                int dz = Math.abs(z - 16 - (int) ((profile >>> 4) & 15));
+                int along = wide ? dx : dz, across = wide ? dz : dx;
+                boolean high = along <= 14 && along != 7 && across <= 6;
+                int bx = left + x, bz = top + z;
+                if (office.cell(bx, bz) != cells[z][x] || red.cell(bx, bz) != cells[z][x]
+                        || office.raised(bx, bz) != high || red.raised(bx, bz) != high) {
+                    throw new AssertionError("Изменился столбец (" + bx + ", " + bz + "), " + context);
+                }
+            }
+        }
     }
 }

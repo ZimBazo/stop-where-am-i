@@ -30,6 +30,7 @@ import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.blending.Blender;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
 import swai.Lobby;
+import swai.OfficePlan;
 import swai.VentPlan;
 
 /** Один участок плана занимает ровно 3 × 3 чанка. Соседние чанки загружать не нужно. */
@@ -64,29 +65,14 @@ final class LevelZeroGenerator extends ChunkGenerator {
         return ChunkGeneratorStructureState.createForFlat(random, seed, biomeSource, Stream.empty());
     }
 
-    private record Plan(char[][] cells, int highX, int highZ, boolean wide, VentPlan vent) {
-        // Вытянутая высокая секция с двумя низкими перемычками даёт ориентир в коридорах.
-        boolean raised(int x, int z) {
-            int along = Math.abs(wide ? x - highX : z - highZ);
-            int across = Math.abs(wide ? z - highZ : x - highX);
-            return across <= 6 && along <= 14 && along != 7;
-        }
+    OfficePlan plan(int x, int z) {
+        return OfficePlan.at(seed, x, z, !red);
     }
 
-    private Plan plan(int x, int z) {
-        int rx = Math.floorDiv(x, Lobby.SIZE), rz = Math.floorDiv(z, Lobby.SIZE);
-        long profile = Lobby.finish(seed, rx, rz);
-        char[][] cells = Lobby.region(seed, rx, rz);
-        return new Plan(cells, 16 + (int) (profile & 15),
-                16 + (int) ((profile >>> 4) & 15), (profile & 256) != 0,
-                red ? null : VentPlan.choose(seed, rx, rz, cells));
-    }
-
-    private BlockState[] column(Plan plan, int x, int z) {
-        int lx = Math.floorMod(x, Lobby.SIZE), lz = Math.floorMod(z, Lobby.SIZE);
-        char cell = plan.cells[lz][lx];
+    private BlockState[] column(OfficePlan plan, int x, int z) {
+        char cell = plan.cell(x, z);
         boolean solid = cell == '#' || cell == 'p';
-        boolean raised = plan.raised(lx, lz);
+        boolean raised = plan.raised(x, z);
         // Вариации отделки зависят только от столбца, независимо от порядка загрузки чанков.
         long detail = Lobby.finish(seed, x, z);
         Block wall = red ? LobbyBlocks.RED_WALLPAPER.get() : LobbyBlocks.WALLPAPER.get();
@@ -111,7 +97,7 @@ final class LevelZeroGenerator extends ChunkGenerator {
             (raised ? ceiling : tile).defaultBlockState(),
             Blocks.BEDROCK.defaultBlockState()
         };
-        if (plan.vent != null) addDuct(blocks, plan.vent, lx, lz, solid);
+        if (plan.vent() != null) addDuct(blocks, plan.vent(), x, z, solid);
         return blocks;
     }
 
@@ -142,7 +128,7 @@ final class LevelZeroGenerator extends ChunkGenerator {
                                                         StructureManager structures, ChunkAccess chunk) {
         int startX = chunk.getPos().getMinBlockX();
         int startZ = chunk.getPos().getMinBlockZ();
-        Plan plan = plan(startX, startZ);
+        var plan = plan(startX, startZ);
         var pos = new BlockPos.MutableBlockPos();
         var floor = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.OCEAN_FLOOR_WG);
         var surface = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE_WG);

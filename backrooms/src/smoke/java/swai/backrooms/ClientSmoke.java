@@ -2,7 +2,12 @@ package swai.backrooms;
 
 import com.mojang.logging.LogUtils;
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.util.UUID;
+import java.util.regex.Pattern;
+import java.util.zip.ZipFile;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.components.Button;
@@ -40,7 +45,7 @@ import org.slf4j.Logger;
 import swai.Lobby;
 import swai.VentPlan;
 
-/** Только для -Psmoke. Создаёт собственный мир, никогда не выбирает существующий. */
+/** Только для -Psmoke. Создаёт отдельный мир с нуля или из архива автотеста. */
 @EventBusSubscriber(modid = Backrooms.ID, value = Dist.CLIENT)
 public final class ClientSmoke {
     private static final Logger LOG = LogUtils.getLogger();
@@ -67,6 +72,41 @@ public final class ClientSmoke {
         throw new IllegalStateException("SWAI SMOKE FAIL " + stage + " " + reason);
     }
 
+    private static void restoreCopy(Minecraft mc, String filename) {
+        var match = Pattern.compile("\\d{4}-\\d{2}-\\d{2}_\\d{2}-\\d{2}-\\d{2}_(swai-smoke-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\\.zip")
+                .matcher(filename);
+        if (!match.matches()) fail("Нужно имя архива автотеста из backups/");
+        String prefix = match.group(1) + "/";
+        String expected = System.getProperty("swai.smokeOrigin", "");
+        if (!expected.matches("-?\\d+,-?\\d+,-?\\d+")) fail("Укажи -PsmokeOrigin=X,Y,Z из первого прогона");
+        String[] xyz = expected.split(",");
+        origin = new BlockPos(Integer.parseInt(xyz[0]), Integer.parseInt(xyz[1]), Integer.parseInt(xyz[2]));
+
+        var root = mc.gameDirectory.toPath().toAbsolutePath().normalize();
+        var archive = root.resolve("backups").resolve(filename);
+        var saves = root.resolve("saves");
+        if (Files.isSymbolicLink(archive.getParent()) || Files.isSymbolicLink(saves)
+                || !Files.isRegularFile(archive, LinkOption.NOFOLLOW_LINKS)) fail("Проверь архив и каталог миров");
+        try (var zip = new ZipFile(archive.toFile())) {
+            if (zip.getEntry(prefix + "level.dat") == null) fail("В архиве нет ожидаемого мира");
+            var copy = Files.createDirectory(Files.createDirectories(saves).resolve(NAME));
+            LOG.info("SWAI SMOKE restore {} -> {} expected {}", filename, NAME, origin);
+            for (var entries = zip.entries(); entries.hasMoreElements();) {
+                var entry = entries.nextElement();
+                if (!entry.getName().startsWith(prefix)) fail("Посторонний файл в архиве");
+                if (entry.isDirectory()) continue;
+                var target = copy.resolve(entry.getName().substring(prefix.length())).normalize();
+                if (!target.startsWith(copy)) fail("Файл за пределами копии");
+                Files.createDirectories(target.getParent());
+                try (var input = zip.getInputStream(entry)) {
+                    Files.copy(input, target);
+                }
+            }
+        } catch (IOException error) {
+            throw new IllegalStateException("SWAI SMOKE FAIL Не удалось создать копию " + NAME, error);
+        }
+    }
+
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post event) {
         if (!ENABLED || stage == Stage.END) return;
@@ -74,7 +114,6 @@ public final class ClientSmoke {
         if (++ticks > 1800) fail("Тайм-аут " + mc.screen + " " + mc.player);
         if (stage == Stage.BOOT) {
             if (!mc.isGameLoadFinished() || mc.getOverlay() != null || mc.level != null) return;
-            next(Stage.WORLD);
             mc.options.pauseOnLostFocus = false;
             mc.options.tutorialStep = TutorialSteps.NONE;
             mc.options.hideGui = true;
@@ -83,6 +122,13 @@ public final class ClientSmoke {
             mc.options.getSoundSourceOptionInstance(SoundSource.MASTER).set(0.01);
             mc.options.getSoundSourceOptionInstance(SoundSource.AMBIENT).set(1.0);
             mc.options.getSoundSourceOptionInstance(SoundSource.MUSIC).set(0.0);
+            String backup = System.getProperty("swai.smokeBackup");
+            if (backup != null) {
+                restoreCopy(mc, backup);
+                next(Stage.REOPEN);
+                return;
+            }
+            next(Stage.WORLD);
             var mode = Boolean.getBoolean("swai.survival") ? GameType.SURVIVAL : GameType.CREATIVE;
             LOG.info("SWAI SMOKE mode {}", mode);
             var settings = new LevelSettings(NAME, mode, false, Difficulty.PEACEFUL,
@@ -181,6 +227,7 @@ public final class ClientSmoke {
             }
             case RESUME -> {
                 if (!player.onGround() || player.tickCount < 20) return;
+                LOG.info("SWAI SMOKE resumed mode {}", mc.gameMode.getPlayerMode());
                 checkCrawl(mc);
                 next(Stage.CRAWL);
             }

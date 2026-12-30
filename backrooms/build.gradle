@@ -26,6 +26,10 @@ neoForge {
                 gameDirectory = layout.buildDirectory.dir('smoke')
                 systemProperty 'swai.smoke', 'true'
                 systemProperty 'swai.survival', (providers.gradleProperty('smoke').get() == 'survival').toString()
+                if (providers.gradleProperty('smoke').get() == 'resume') {
+                    systemProperty 'swai.smokeBackup', providers.gradleProperty('smokeBackup').get()
+                    systemProperty 'swai.smokeOrigin', providers.gradleProperty('smokeOrigin').get()
+                }
                 jvmArgument '-Xmx2G'
                 programArguments.addAll('--width', '1152', '--height', '648')
             }

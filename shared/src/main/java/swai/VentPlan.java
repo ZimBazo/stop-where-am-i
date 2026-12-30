@@ -2,7 +2,7 @@ package swai;
 
 import static swai.Lobby.SIZE;
 
-/** Решётка и ось подземного хода в локальных координатах одного участка. */
+/** Решётка и ось подземного хода. choose даёт локальные координаты, OfficePlan — мировые. */
 public record VentPlan(int x, int z, int dx, int dz, int length) {
     private static final int[] DX = {1, 0, -1, 0};
     private static final int[] DZ = {0, 1, 0, -1};

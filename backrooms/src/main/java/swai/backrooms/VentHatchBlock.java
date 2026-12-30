@@ -19,7 +19,6 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
-import swai.Lobby;
 import swai.VentPlan;
 
 import static swai.backrooms.LevelZeroGenerator.DUCT_Y;
@@ -68,18 +67,16 @@ final class VentHatchBlock extends Block {
         player.displayClientMessage(Component.translatable("vent." + Backrooms.ID + "." + key), true);
     }
 
-    // Восстанавливаем мировые координаты по сиду, не доверяя поставленному вручную блоку.
+    // Используем тот же план, который создал чанк. Одной поставленной вручную решётки недостаточно.
     private static VentPlan plan(ServerLevel level, BlockPos pos) {
-        int rx = Math.floorDiv(pos.getX(), Lobby.SIZE), rz = Math.floorDiv(pos.getZ(), Lobby.SIZE);
-        var vent = VentPlan.choose(level.getSeed(), rx, rz, Lobby.region(level.getSeed(), rx, rz));
-        return new VentPlan(rx * Lobby.SIZE + vent.x(), rz * Lobby.SIZE + vent.z(),
-                vent.dx(), vent.dz(), vent.length());
+        if (!(level.getChunkSource().getGenerator() instanceof LevelZeroGenerator generator)) return null;
+        return generator.plan(pos.getX(), pos.getZ()).vent();
     }
 
     private static boolean descend(ServerLevel level, BlockPos hatch, ServerPlayer player) {
         if (level.dimension() != Backrooms.LEVEL_ZERO || hatch.getY() != WALK_Y - 1 || player.isPassenger()) return false;
         var vent = plan(level, hatch);
-        if (vent.x() != hatch.getX() || vent.z() != hatch.getZ()) return false;
+        if (vent == null || vent.x() != hatch.getX() || vent.z() != hatch.getZ()) return false;
         var start = new BlockPos(vent.x(), DUCT_Y, vent.z());
         var direction = Direction.fromDelta(vent.dx(), 0, vent.dz());
         var bounds = player.getDimensions(Pose.SWIMMING).makeBoundingBox(start.getBottomCenter());
@@ -103,7 +100,7 @@ final class VentHatchBlock extends Block {
         var feet = player.blockPosition();
         if (!level.getBlockState(feet.below()).is(LobbyBlocks.RED_CARPET.get()) || player.tickCount % 5 != 0) return;
         var vent = plan(level, feet);
-        if (feet.getX() != vent.x() + vent.dx() * vent.length()
+        if (vent == null || feet.getX() != vent.x() + vent.dx() * vent.length()
                 || feet.getZ() != vent.z() + vent.dz() * vent.length()) return;
 
         var target = level.getServer().getLevel(Backrooms.RED_ROOMS);
