@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.server.level.WorldGenRegion;
@@ -97,9 +98,10 @@ final class LevelZeroGenerator extends ChunkGenerator {
         Block carpet = red ? LobbyBlocks.RED_CARPET.get()
                 : cell == 'w' ? LobbyBlocks.DAMP_CARPET.get() : LobbyBlocks.CARPET.get();
         Block upper = solid ? wall : Blocks.AIR;
-        var air = Blocks.AIR.defaultBlockState();
+        // Вокруг воздуховода остаётся основание даже при разборе его металлической обшивки.
+        var foundation = (red ? Blocks.AIR : Blocks.BEDROCK).defaultBlockState();
         BlockState[] blocks = {
-            air, air, air, air,
+            foundation, foundation, foundation, foundation,
             Blocks.BEDROCK.defaultBlockState(),
             carpet.defaultBlockState(),
             (solid ? base : Blocks.AIR).defaultBlockState(),
@@ -117,7 +119,10 @@ final class LevelZeroGenerator extends ChunkGenerator {
         int dx = x - vent.x(), dz = z - vent.z();
         int distance = Math.abs(dx) + Math.abs(dz);
         if (distance == 0) blocks[WALK_Y - 1 - BOTTOM] = LobbyBlocks.VENT_HATCH.get().defaultBlockState();
-        if (distance == 1 && !solid) blocks[WALK_Y - 1 - BOTTOM] = LobbyBlocks.SCORCHED_CARPET.get().defaultBlockState();
+        if (distance == 1 && !solid) {
+            blocks[WALK_Y - 1 - BOTTOM] = LobbyBlocks.SCORCHED_CARPET.get().defaultBlockState()
+                    .setValue(ScorchedCarpetBlock.FACING, Direction.fromDelta(-dx, 0, -dz));
+        }
 
         int along = dx * vent.dx() + dz * vent.dz();
         int across = Math.abs(dx * vent.dz() - dz * vent.dx());
@@ -126,9 +131,9 @@ final class LevelZeroGenerator extends ChunkGenerator {
         var metal = LobbyBlocks.DUCT.get().defaultBlockState();
         boolean end = along == vent.length();
         boolean inside = across == 0 && along >= 0 && along <= vent.length();
-        blocks[0] = Blocks.BEDROCK.defaultBlockState();
         blocks[1] = inside && end ? LobbyBlocks.RED_CARPET.get().defaultBlockState() : metal;
-        if (!inside) blocks[2] = along >= vent.length() - 1 ? LobbyBlocks.RED_WALLPAPER.get().defaultBlockState() : metal;
+        blocks[2] = inside ? Blocks.AIR.defaultBlockState()
+                : along >= vent.length() - 1 ? LobbyBlocks.RED_WALLPAPER.get().defaultBlockState() : metal;
         blocks[3] = inside && (end || along == 0) ? LobbyBlocks.RED_LIGHT.get().defaultBlockState() : metal;
     }
 
