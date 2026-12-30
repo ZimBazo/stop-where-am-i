@@ -8,7 +8,7 @@
 | 1.20.1 | 17 | Forge | [Руководство Forge для 1.20.1](https://docs.minecraftforge.net/en/1.20.1/gettingstarted/) | Цель, нужна отдельная проверка Forge |
 | 1.20.1 | 17 | NeoForge | Историческая ветка [net.neoforged:forge](https://maven.neoforged.net/releases/net/neoforged/forge/maven-metadata.xml), в том числе 1.20.1-47.1.106 | Цель, нужна отдельная проверка NeoForge |
 | 1.21.1 | 21 | Fabric | [Fabric Meta для 1.21.1](https://meta.fabricmc.net/v2/versions/loader/1.21.1) содержит варианты загрузчика | Цель, не проверено в игре |
-| 1.21.1 | 21 | NeoForge | Ветка [net.neoforged:neoforge](https://maven.neoforged.net/releases/net/neoforged/neoforge/maven-metadata.xml) серии 21.1.x | Backrooms 0.1.0-alpha.1 · 21.1.262 · JAR и MRPACK собраны, [проверены вход и возврат](features/generation/testing.md) в одиночной игре через Gradle |
+| 1.21.1 | 21 | NeoForge | Ветка [net.neoforged:neoforge](https://maven.neoforged.net/releases/net/neoforged/neoforge/maven-metadata.xml) серии 21.1.x | Backrooms 0.1.0-alpha.2 · 21.1.262 · JAR и MRPACK собраны. [Пройден путь 0 → вентиляция → 0.1 → обычный мир](features/generation/testing.md) в одиночной игре через Gradle в творческом режиме и выживании |
 
 Сведения о загрузчиках и Java сверены 30.12.2026. Номера приводятся как примеры доступных артефактов. Для первого модуля используются Gradle 9.2.1 и ModDevGradle 2.0.152. Версии указаны в [свойствах](../gradle.properties) и [сценарии сборки](../backrooms/build.gradle).
 

@@ -22,9 +22,10 @@ For any game-development task, load the `router` skill first and follow the skil
 
 ## Работа с Minecraft
 
-- Первая сборка по [D-018](docs/decisions.md) — Backrooms для Minecraft 1.21.1, NeoForge 21.1.262, JDK 21. Проверь Java через `./gradlew --version`. Версии проекта хранятся в [gradle.properties](gradle.properties). Общая планировка живёт в [shared](shared/src/main/java/swai). Изменения там проверяй и в прототипе, и в игре.
+- Первое окружение по [D-018](docs/decisions.md) — Backrooms для Minecraft 1.21.1, NeoForge 21.1.262, JDK 21. Проверь Java через `./gradlew --version`. Версии проекта хранятся в [gradle.properties](gradle.properties). Общая планировка живёт в [shared](shared/src/main/java/swai). Изменения там проверяй и в прототипе, и в игре.
 - Из корня запусти `./gradlew :backrooms:build`. Задача `verifyModrinthPack` проверяет состав архива, совпадение вложенного JAR с основным и отсутствие тестового клиента. Результаты лежат в `backrooms/build/libs/` и `backrooms/build/distributions/`.
-- Для проверки изменений в игре используй `./gradlew -Psmoke :backrooms:runClient`. Дождись строки `SWAI SMOKE PASS` и завершения клиента. При изменении освещения или текстур просмотри новый снимок. [Сценарий](docs/features/generation/testing.md) создаёт отдельный мир под `backrooms/build/smoke/`. Тестовый каталог удаляется при очистке сборки.
+- Для проверки изменений в игре используй `./gradlew -Psmoke :backrooms:runClient`. Дождись строки `SWAI SMOKE PASS` и завершения клиента. После изменений переходов и сохранения повтори маршрут в выживании через `./gradlew -Psmoke=survival :backrooms:runClient`. При изменении освещения или текстур просмотри пять снимков в `backrooms/build/smoke/screenshots/`. [Сценарий](docs/features/generation/testing.md) создаёт отдельный мир под `backrooms/build/smoke/`. Тестовый каталог удаляется при очистке сборки.
+- План генерации проверяй на новом мире. Координаты люков задаёт [VentPlan](shared/src/main/java/swai/VentPlan.java). Условная метка вентиляции из браузера зависит от окна и для поиска игрового люка не подходит. На сиде 1847 решётка находится в (26, 63, 40).
 - Для ручной прогулки есть `./gradlew :backrooms:runClient` без флага. Используй отдельный тестовый мир. Импорт пакета в Modrinth App проверяй отдельно от запуска через Gradle. Не подкладывай сборки в существующие профили автора без его просьбы.
 
 ## Git и GitHub
