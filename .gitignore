@@ -3,6 +3,7 @@
 .vscode/
 *.iml
 *.class
+__pycache__/
 .gradle/
 build/
 out/

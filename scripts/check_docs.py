@@ -1,7 +1,8 @@
-"""Проверяет локальные ссылки, оглавление и журнал решений проекта."""
+"""Проверяет локальные ссылки, оглавление, журнал решений, каталог и очередь."""
 from pathlib import Path
 import re
 from urllib.parse import unquote, urlsplit
+from workflow import check
 
 root = Path(__file__).resolve().parents[1]
 notes = sorted((root / "docs").rglob("*.md"))
@@ -31,6 +32,11 @@ for page in files:
 
 for page in set(files) - index - {root / "README.md"}:
     errors.append(f"В README.md нет ссылки на {page.relative_to(root)}")
+try:
+    levels, tasks = check(root)
+except ValueError as error:
+    errors.append(str(error))
 if errors:
     raise SystemExit("\n".join(sorted(errors)))
-print(f"Документов {len(files)}, локальных ссылок {links}, решений {len(numbers)}. Ошибок нет.")
+print(f"Документов {len(files)}, локальных ссылок {links}, решений {len(numbers)}, "
+      f"карточек {levels}, задач {len(tasks)}. Ошибок нет.")

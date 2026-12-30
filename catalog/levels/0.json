@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "id": "0",
+  "scope": "Выборка об офисах и возможных выходах через вентиляцию. Другие выходы и особые комнаты не охвачены.",
+  "source": {
+    "url": "https://backrooms.fandom.com/wiki/Level_0?oldid=1432341",
+    "checked": "2026-12-30",
+    "authors": ["Sherls (SherlsF)"],
+    "license": "CC BY-SA",
+    "license_url": "https://www.fandom.com/licensing"
+  },
+  "facts": [
+    {
+      "section": "Офисные помещения",
+      "text": "В жёлтых офисах гудят лампы. На полу влажный ковролин, на стенах встречаются сломанные розетки."
+    },
+    {
+      "section": "Планировка",
+      "text": "Планировка меняется, хотя некоторые места остаются прежними."
+    }
+  ],
+  "transitions": [
+    {
+      "from": "0",
+      "to": "0.1",
+      "via": "vent",
+      "certainty": "possible",
+      "section": "Выходы через вентиляцию",
+      "condition": "Ползти по вентиляции уровня 0."
+    },
+    {
+      "from": "0",
+      "to": "0.66",
+      "via": "vent",
+      "certainty": "possible",
+      "section": "Выходы через вентиляцию",
+      "condition": "Ползти по вентиляции уровня 0."
+    }
+  ],
+  "references": [],
+  "open": []
+}
